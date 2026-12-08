@@ -41,6 +41,8 @@ Relational and fuel-bounded system steps: logical clock, timers, routing, cancel
 
 The total, proven parser and printer for the SCXML subset of XML 1.0, with decidable `WFXml` and `parse_print`. Library `Harel.Xml`, milestone [[roadmap#M1 XML and SCXML]]. OpenSpec: `xml`.
 
+Delivered by change `m1-xml`: `Harel.Xml.Basic`, `Print`, `Parse` and `RoundTrip`. The design is in [[decisions#Normal-form print binds namespaces locally]] and [[decisions#Parser loops bounded by input length]].
+
 ## SCXML format
 
 SCXML import and export over `[DmCodec D]`, the `harel:variant` attribute, the proven `LawfulDmCodec` round trip and `scxml_file%`. Library `Harel.Scxml`, milestone [[roadmap#M1 XML and SCXML]]. OpenSpec: `scxml-format`.

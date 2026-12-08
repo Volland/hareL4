@@ -29,7 +29,7 @@ Exit: interpreter soundness and completeness, legal configurations, selection, d
 
 The proven XML subset parser and printer, SCXML import and export with the `harel:variant` attribute, the proven round trip, and `scxml_file%`.
 
-Exit: `Harel.Scxml.parse_print` is proven and every IRP null-datamodel chart parses. OpenSpec change `m1-scxml`.
+Exit: `Harel.Scxml.parse_print` is proven and every IRP null-datamodel chart parses. OpenSpec changes `m1-xml` (delivered) and `m1-scxml-format`.
 
 ## M2 Tape and vertep differential
 

@@ -1,6 +1,11 @@
+import Harel.Xml.Basic
+import Harel.Xml.Print
+import Harel.Xml.Parse
+import Harel.Xml.RoundTrip
+
 /-!
 # Harel.Xml
 
-Root module of the `Harel.Xml` library. Its contents arrive with the milestone that delivers it
-(see `tg.md/roadmap.md`).
+A total, proven parser and printer for the subset of XML 1.0 with namespaces that SCXML
+documents use.
 -/

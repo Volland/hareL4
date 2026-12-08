@@ -129,7 +129,7 @@ Import, export and the proven round trip over `WFChart D` and `LawfulDmCodec D`,
 
 ## Proven XML subset parser
 
-The XML layer is a total parser and printer for the SCXML subset of XML 1.0 with namespaces, defining decidable `WFXml` and proving `parseXml (printXml t) = ok t` for all `WFXml` trees. DOCTYPE and custom entities are rejected.
+The XML layer is a total parser and printer for the SCXML subset of XML 1.0 with namespaces, defining decidable `WFXml` and proving `parse (print t) = .ok t` for all `WFXml` trees. DOCTYPE and custom entities are rejected.
 
 - motivated_by:: [[constraints#No XML parser in Lean core]] {weight: primary, since: "2026-12-08"}
 - motivated_by:: [[constraints#Partial definitions are opaque to proofs]] {weight: primary}
@@ -510,3 +510,33 @@ Check counterexamples with `native_decide`: it adds an axiom that trusts the com
 </option>
 
 The greedy optimal set sorts with a structural insertion sort, because the kernel does not unfold `List.mergeSort`. The errata are `nestedParallelDone` and `transitionOrder`. Under `transitionOrder`, prose 3.13 runs transition content in document order, and Appendix D runs it in the order of the atomic states that selected the transitions.
+
+## Normal-form print binds namespaces locally
+
+`print` declares every element's default namespace and binds its attributes' namespaces to the generated prefixes `n`, `nn`, … on the element itself, whatever its ancestors declare.
+
+- motivated_by:: [[decisions#Proven XML subset parser]] {weight: primary, since: "2026-12-08"}
+- part_of:: [[capabilities#XML]]
+
+<option id="minimal-declarations" outcome="rejected">
+
+Declare a namespace only where the in-scope bindings change: shorter text, but the round-trip proof would have to carry the printer's and the parser's scopes through the tree and show they agree.
+
+</option>
+
+Because each element is self-contained, the round-trip proof resolves a printed start tag without knowing the enclosing scope, and the element and content lemmas hold for every scope.
+
+## Parser loops bounded by input length
+
+Every loop of the parser takes fuel, and each call passes the length of its input plus one, which bounds both character loops and element nesting.
+
+- motivated_by:: [[constraints#Partial definitions are opaque to proofs]] {weight: primary, since: "2026-12-08"}
+- part_of:: [[capabilities#XML]]
+
+<option id="wf-recursion" outcome="rejected">
+
+Well-founded recursion on the remaining input: the kernel does not unfold it, so `decide` and kernel evaluation of the parser on concrete documents would not work.
+
+</option>
+
+The round-trip proof inducts on the fuel of `element` and `content` together and shows that the fuel a printed tree needs never exceeds its printed length.
