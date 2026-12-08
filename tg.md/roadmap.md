@@ -1,0 +1,60 @@
+---
+type: Change
+status: proposed
+---
+# Roadmap
+
+hareL4 is delivered in seven milestones, each an OpenSpec change named after it; the vertep differential (M2) comes before native conformance (M3).
+
+```mermaid
+flowchart LR
+    M0["M0 Core<br/>m0-core"] --> M1["M1 XML and SCXML<br/>m1-scxml"]
+    M1 --> M2["M2 Tape and vertep differential<br/>m2-tape-differential"]
+    M2 --> M3["M3 Native, system and IRP<br/>m3-native-system-irp"]
+    M3 --> M4["M4 Types<br/>m4-native-types"]
+    M3 --> M5["M5 Termination and checking<br/>m5-termination-check"]
+    M4 --> M5
+    M4 --> M6["M6 DSL and vertep rebase<br/>m6-dsl-vertep-rebase"]
+```
+
+## M0 Core
+
+Chart IR, `WellFormed` with its proven decider, `WFChart`, the datamodel interface with Null, the relational specification, variants, the interpreter and its structural theorems.
+
+Exit: interpreter soundness and completeness, legal configurations, selection, determinism and enabled events are proven, and CI runs the theorem and axiom checks. OpenSpec change `m0-core`.
+
+## M1 XML and SCXML
+
+The proven XML subset parser and printer, SCXML import and export with the `harel:variant` attribute, the proven round trip, and `scxml_file%`.
+
+Exit: `Harel.Scxml.parse_print` is proven and every IRP null-datamodel chart parses. OpenSpec change `m1-scxml`.
+
+## M2 Tape and vertep differential
+
+The Tape datamodel and `harel-oracle`, with vertep exporting SCXML and records for it; this is the first vertep migration checkpoint.
+
+Exit: hareL4 under `appendixD` agrees with vertep's Rust core on vertep's trace corpus, every difference resolved or recorded as an erratum. OpenSpec change `m2-tape-differential`.
+
+## M3 Native, system and IRP
+
+The dynamic Native datamodel, the system layer and the native IRP runner with its manifest.
+
+Exit: every applicable mandatory IRP test passes in Lean. OpenSpec change `m3-native-system-irp`.
+
+## M4 Types
+
+Static types for data items, typed event payloads and the soundness theorems.
+
+Exit: the soundness theorems are proven and instantiate vertep-lean's `TypedStepSoundness` hook. OpenSpec change `m4-native-types`.
+
+## M5 Termination and checking
+
+The termination certificate, `macrostepTotal`, the property language, the checker and the certificate verifiers.
+
+Exit: example charts carry kernel-checked invariant and unreachability theorems with only the three allowed axioms. OpenSpec change `m5-termination-check`.
+
+## M6 DSL and vertep rebase
+
+The `statechart` DSL and the rebase of vertep-lean onto hareL4.
+
+Exit: vertep-lean's chart IR, WellFormed, step and selection modules are deleted and replaced by imports of hareL4. OpenSpec change `m6-dsl-vertep-rebase`.

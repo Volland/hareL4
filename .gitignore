@@ -1,0 +1,6 @@
+.lake/
+build/
+.DS_Store
+.omc/
+.claude/settings.local.json
+.gstack/

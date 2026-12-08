@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t">
+  <title id="t">hareL4 logo: a statechart with two parallel regions, a transition and a proof check</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#312e81"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/>
+  <!-- initial pseudo-state and its transition into the chart -->
+  <circle cx="11" cy="11" r="3" fill="#2dd4bf"/>
+  <path d="M13.5 13.5 L17 17" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round"/>
+  <!-- the compound/parallel state -->
+  <rect x="14" y="16" width="40" height="36" rx="8" fill="none" stroke="#a5b4fc" stroke-width="2.5"/>
+  <!-- orthogonal regions -->
+  <line x1="34" y1="19" x2="34" y2="49" stroke="#a5b4fc" stroke-width="1.8" stroke-dasharray="3 3"/>
+  <!-- left region: two states and a transition -->
+  <rect x="18.5" y="21" width="11" height="8" rx="3" fill="#c7d2fe"/>
+  <rect x="18.5" y="39" width="11" height="8" rx="3" fill="#c7d2fe"/>
+  <path d="M24 30.5 L24 34.5" stroke="#c7d2fe" stroke-width="2"/>
+  <path d="M21.6 34.2 L26.4 34.2 L24 37.6 z" fill="#c7d2fe"/>
+  <!-- right region: proof check -->
+  <circle cx="44" cy="34" r="7" fill="#2dd4bf"/>
+  <path d="M40.6 34.2 L43 36.6 L47.6 31.6" fill="none" stroke="#1e1b4b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

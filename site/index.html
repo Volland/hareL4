@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>hareL4 — Harel statecharts you can prove things about</title>
+  <meta name="description" content="A pure Lean 4 library of Harel statecharts with W3C SCXML semantics, a verified interpreter, a proven SCXML round trip and kernel-checked certificates for properties of your own charts.">
+  <meta property="og:title" content="hareL4 — provable Harel statecharts in Lean 4">
+  <meta property="og:description" content="W3C SCXML semantics, specified declaratively and proven, in pure Lean 4.">
+  <meta property="og:image" content="https://volland.github.io/hareL4/assets/logo.svg">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/logo.svg" alt="">hareL4</a>
+    <nav>
+      <a href="#why">Why</a>
+      <a href="#how" class="hide-sm">How it is proven</a>
+      <a href="#rules">Design rules</a>
+      <a href="#roadmap" class="hide-sm">Roadmap</a>
+      <a href="https://github.com/Volland/hareL4">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<div class="hero wrap">
+  <div class="status"><i></i> Design phase: specification published, M0 next</div><br>
+  <img src="assets/logo.svg" alt="hareL4 logo: a statechart with two parallel regions and a proof check">
+  <h1>Harel statecharts<br><span>you can prove things about</span></h1>
+  <p class="lead">A pure Lean 4 library with W3C SCXML semantics: a declarative specification, an interpreter proven sound and complete against it, a proven SCXML round trip, and kernel-checked theorems about your own charts.</p>
+  <div class="buttons">
+    <a class="btn primary" href="https://github.com/Volland/hareL4">View on GitHub</a>
+    <a class="btn" href="https://github.com/Volland/hareL4/tree/main/openspec/specs">Read the specification</a>
+    <a class="btn" href="https://github.com/Volland/hareL4/blob/main/tg.md/decisions.md">Design decisions</a>
+  </div>
+</div>
+
+<section id="why" class="alt">
+  <div class="wrap">
+    <h2>Why hareL4</h2>
+    <p class="sub">Statecharts are the right shape for long-lived behaviour: orders, devices, workflows, protocols, and AI agents that must stay inside a policy. They are usually tested and seldom proven. Even W3C SCXML describes its semantics twice, in normative prose and in an informative algorithm, and the two disagree at the edges.</p>
+    <div class="grid">
+      <div class="card"><div class="ico">≡</div><h3>Specified declaratively</h3><p>The SCXML semantics as inductive relations, written from the W3C prose: optimal transition sets, entry and exit order, history, <code>done</code> events.</p></div>
+      <div class="card"><div class="ico">✓</div><h3>Verified interpreter</h3><p>An executable interpreter that follows W3C Appendix D, proven sound and complete against the specification.</p></div>
+      <div class="card"><div class="ico">⊢</div><h3>Structural theorems</h3><p>Every reachable configuration is legal; selected transitions are enabled, conflict-free and optimal; a step is deterministic.</p></div>
+      <div class="card"><div class="ico">⇄</div><h3>Proven SCXML round trip</h3><p>A total XML parser and SCXML importer with <code>parse (print c) = c</code>. Load an existing <code>.scxml</code> file as a Lean constant at compile time.</p></div>
+      <div class="card"><div class="ico">τ</div><h3>Optional, sound types</h3><p>Untyped charts run dynamically. Declare types for data and event payloads and get a soundness theorem: no type errors at run time.</p></div>
+      <div class="card"><div class="ico">∎</div><h3>Theorems about your chart</h3><p>A checker emits a certificate; a verifier the Lean kernel runs turns it into a theorem, with no axiom beyond the standard three.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="example">
+  <div class="wrap split">
+    <div>
+      <h2>From an SCXML file to a theorem</h2>
+      <p class="sub">Point hareL4 at a chart you already have. It is parsed by a proven parser, checked well formed at compile time, and becomes an ordinary Lean definition you can state properties of.</p>
+      <p class="sub" style="margin-bottom:0">Or write charts as Lean structures or in a <code>statechart</code> syntax with typed events, and export them to SCXML for any conforming engine.</p>
+    </div>
+    <div>
+<pre class="code"><span class="k">import</span> Harel
+
+<span class="c">-- checked well formed at compile time</span>
+<span class="k">def</span> order : <span class="t">WFChart Native</span> :=
+  scxml_file% <span class="s">"order.scxml"</span>
+
+<span class="c">-- established by a kernel-checked certificate</span>
+<span class="k">theorem</span> paid_only_after_payment :
+    <span class="t">Unreachable</span> order
+      (inState <span class="s">"paid"</span> ∧ total ≤ 0) := <span class="k">by</span>
+  harel_check</pre>
+      <p class="note">The intended API; the library is in its design phase.</p>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <h2>How it is proven</h2>
+    <p class="sub">The semantics is defined twice on purpose, and the proof connects them. Where the W3C prose and Appendix D disagree, the difference is not a footnote but a checked artefact.</p>
+    <div class="chain">
+      <div class="box"><b>W3C prose</b><span>Declarative relations: <code>Start</code>, <code>Microstep</code>, <code>Macrostep</code>.</span></div>
+      <div class="arrow">⇐ sound &amp; complete ⇐</div>
+      <div class="box"><b>Appendix D interpreter</b><span>Executable, fuel-bounded, parameterised by a <code>Variant</code>.</span></div>
+      <div class="arrow">⇐ certificate ⇐</div>
+      <div class="box"><b>Termination</b><span>Fuel-free stepping for charts proven to always settle.</span></div>
+    </div>
+    <div class="grid" style="margin-top:18px">
+      <div class="card"><h3>Errata as variants</h3><p>Each prose/Appendix D difference is a <code>Variant</code> flag with a counterexample chart and a theorem that the variants differ. <code>prose</code> is the default; the variant is written into the chart as <code>harel:variant</code>.</p></div>
+      <div class="card"><h3>Conformance twice</h3><p>The W3C IRP suite runs natively in Lean, and every trace of vertep's Rust core replays through hareL4 with recorded datamodel answers.</p></div>
+      <div class="card"><h3>A spec the build checks</h3><p>Every “SHALL prove” requirement names its Lean theorem. CI fails if the theorem is missing or uses an axiom beyond <code>propext</code>, <code>Quot.sound</code>, <code>Classical.choice</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="rules">
+  <div class="wrap">
+    <h2>Design rules</h2>
+    <p class="sub">The rules every change keeps. Each comes from a recorded decision; breaking one takes a superseding decision.</p>
+    <ol class="rules">
+      <li><b>SCXML, declaratively specified.</b> The relational spec formalises the W3C prose; the Appendix D interpreter is proven sound and complete against it.</li>
+      <li><b>Errata are variants.</b> The prose is the default; each disagreement is a checked switch, and the variant is part of chart identity.</li>
+      <li><b>The core is effect-pure.</b> One session, one step, effects returned as data; time, routing and child sessions live in a system layer.</li>
+      <li><b>Datamodels are parametric, pure and total.</b> Errors become <code>error.execution</code>; <code>In()</code> is answered by the core.</li>
+      <li><b>Types are optional but sound.</b> Untyped charts run dynamically; declared types come with a soundness theorem.</li>
+      <li><b>Divergence is explicit.</b> The interpreter takes fuel; termination certificates remove it.</li>
+      <li><b>Well-formedness travels with the chart.</b> Public APIs take <code>WFChart</code>; extensions are kept and ignored.</li>
+      <li><b>Text to chart is proven.</b> No <code>partial</code> in the XML or SCXML layers.</li>
+      <li><b>User properties come from certificates.</b> <code>native_decide</code> is opt-in and never in the core.</li>
+      <li><b>Three axioms, no dependencies.</b> Lean core and <code>Std</code> only; no <code>sorry</code>, no Mathlib.</li>
+      <li><b>The spec is checked by the build.</b> Every proof obligation names its theorem.</li>
+      <li><b>Reference model first.</b> Clarity over speed; a faster interpreter later, with a refinement theorem.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="architecture" class="alt">
+  <div class="wrap">
+    <h2>Architecture</h2>
+    <p class="sub">One Lake package, ten libraries, each importing only the layers below it. The core knows nothing about XML, time or types.</p>
+    <div class="layers">
+      <div class="layer-label">Tools</div>
+      <div class="layer">
+        <div class="lib"><b>Harel.Conformance</b><span>W3C IRP runner, harel-oracle</span></div>
+      </div>
+      <div class="layer-label">Surfaces and checking</div>
+      <div class="layer">
+        <div class="lib"><b>Harel.Scxml</b><span>import, export, scxml_file%</span></div>
+        <div class="lib"><b>Harel.Check</b><span>properties and certificates</span></div>
+        <div class="lib"><b>Harel.Dsl</b><span>statechart syntax</span></div>
+      </div>
+      <div class="layer-label">Extensions of the core</div>
+      <div class="layer">
+        <div class="lib"><b>Harel.Native</b><span>typed expressions</span></div>
+        <div class="lib"><b>Harel.Tape</b><span>recorded answers</span></div>
+        <div class="lib"><b>Harel.System</b><span>clock, routing, invoke</span></div>
+        <div class="lib"><b>Harel.Termination</b><span>termination certificates</span></div>
+      </div>
+      <div class="layer-label">Foundations</div>
+      <div class="layer">
+        <div class="lib"><b>Harel.Core</b><span>IR, WellFormed, spec, interpreter</span></div>
+        <div class="lib"><b>Harel.Xml</b><span>proven XML subset</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <h2>Roadmap</h2>
+    <p class="sub">Seven milestones. Agreement with vertep's Rust core comes before native conformance, so mistakes in the core semantics surface early.</p>
+    <div class="road">
+      <div class="ms"><h3>M0 · Core</h3><p>IR, WellFormed, relational spec, variants, interpreter.</p><div class="exit">Exit: soundness, completeness, legality, selection, determinism proven.</div></div>
+      <div class="ms"><h3>M1 · XML and SCXML</h3><p>Proven XML subset, SCXML import and export, <code>scxml_file%</code>.</p><div class="exit">Exit: <code>parse (print c) = c</code> proven.</div></div>
+      <div class="ms"><h3>M2 · Tape and vertep differential</h3><p>Recorded-answer datamodel and <code>harel-oracle</code>.</p><div class="exit">Exit: agreement with vertep's trace corpus.</div></div>
+      <div class="ms"><h3>M3 · Native, system and IRP</h3><p>Expression language, timers, invoke, test runner.</p><div class="exit">Exit: every applicable mandatory W3C IRP test passes in Lean.</div></div>
+      <div class="ms"><h3>M4 · Types</h3><p>Static types and typed event payloads.</p><div class="exit">Exit: type soundness proven.</div></div>
+      <div class="ms"><h3>M5 · Termination and checking</h3><p>Termination certificates and the property checker.</p><div class="exit">Exit: kernel-checked invariants on example charts.</div></div>
+      <div class="ms"><h3>M6 · DSL and vertep rebase</h3><p><code>statechart</code> syntax; vertep's Lean model rebuilt on hareL4.</p><div class="exit">Exit: vertep-lean imports hareL4 instead of its own chart modules.</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="vertep" class="alt">
+  <div class="wrap split">
+    <div>
+      <h2>Built to carry vertep</h2>
+      <p class="sub" style="margin-bottom:0"><a href="https://github.com/Volland/vertep">vertep</a> runs durable SCXML actors and AI agents that can only choose among the moves a chart allows. hareL4 is designed as the proven foundation its Lean model will be rebased onto: it keeps <code>vt:</code> extensions, specifies which events are enabled right now, and replays vertep's recorded traces.</p>
+    </div>
+    <div class="card">
+      <h3>Get involved</h3>
+      <p>The design is open for review. Issues on the <a href="https://github.com/Volland/hareL4/tree/main/openspec/specs">specs</a> and <a href="https://github.com/Volland/hareL4/blob/main/tg.md/decisions.md">decisions</a> are the most useful contribution right now. Licensed MIT OR Apache-2.0.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/logo.svg" alt="" style="width:24px;height:24px">hareL4</a>
+    <span>Provable Harel statecharts in Lean 4 · MIT OR Apache-2.0 · <a href="https://github.com/Volland/hareL4">GitHub</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

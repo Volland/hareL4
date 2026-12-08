@@ -1,0 +1,34 @@
+# conformance Specification
+
+## Purpose
+Establishes that hareL4's semantics is W3C SCXML in two independent ways: by running the W3C IRP suite natively in Lean, and by agreeing trace for trace with vertep's Rust core.
+
+## Requirements
+
+### Requirement: Native IRP Run
+`Harel.Conformance` SHALL load each W3C IRP `.txml` test, translate its `conf:` vocabulary to the Native datamodel, run it through the system layer, and report pass when the chart reaches the `pass` final state and fail otherwise. `lake test` SHALL run every mandatory test the manifest marks applicable and fail if any fails.
+
+#### Scenario: Mandatory test passes
+- **WHEN** `lake test` runs the IRP suite
+- **THEN** every applicable mandatory test reaches `pass`
+
+### Requirement: IRP Manifest
+The repository SHALL hold a manifest listing every IRP test with its status (mandatory or optional), whether it applies to hareL4, and for each test that does not apply the reason (for example: ECMAScript-specific, requires the Basic HTTP Event I/O Processor). A test SHALL NOT be excluded without a reason.
+
+#### Scenario: Unexplained exclusion
+- **WHEN** a mandatory test is marked not applicable with no reason
+- **THEN** the manifest check fails
+
+### Requirement: Differential Oracle
+The package SHALL provide `lake exe harel-oracle --chart CHART.scxml --records RECORDS.jsonl [--out TRACES.jsonl] [--compare]`, which imports the chart with the Tape datamodel, replays the recorded external events and datamodel answers, and writes or compares the configurations, internal events and effects of every macrostep. The trace format SHALL be documented so vertep can produce records from its Rust core.
+
+#### Scenario: Agreement
+- **WHEN** vertep records a run of its Rust core on a chart and the oracle replays it with `--compare`
+- **THEN** the oracle exits 0 when every macrostep agrees, and otherwise reports the first differing macrostep
+
+### Requirement: vertep Migration Gate
+Before the native IRP run is implemented, hareL4 SHALL agree with vertep's Rust core on vertep's existing differential trace corpus under `Variant.appendixD`, and every disagreement SHALL be resolved as a hareL4 defect, a vertep defect, or a recorded erratum.
+
+#### Scenario: Corpus agreement
+- **WHEN** the vertep trace corpus is replayed through `harel-oracle --compare`
+- **THEN** every trace agrees or its difference is recorded as an erratum with a counterexample

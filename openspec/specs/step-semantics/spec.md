@@ -1,0 +1,133 @@
+# step-semantics Specification
+
+## Purpose
+Defines the SCXML execution semantics of a single chart session twice, as a declarative relational specification that formalises the W3C prose and as an executable interpreter that follows W3C Appendix D, and proves that the interpreter is sound and complete for the specification and that the specification has the structural properties a statechart must have.
+
+## Requirements
+
+### Requirement: Effect-Pure Session
+The core semantics SHALL describe one chart session and perform no effects. A step SHALL take a snapshot (configuration, history values, datamodel store, internal queue, running invocations, pending send identifiers known to the session) and one external event, and return the next snapshot and an ordered list of effects: `send`, `cancel`, `invoke`, `uninvoke` and `log`. Time, delivery and child sessions belong to the system layer.
+
+#### Scenario: Delayed send is an effect
+- **WHEN** a transition executes `<send event="t" delay="5s" id="x"/>`
+- **THEN** the step returns a `send` effect with delay 5 seconds and identifier `x`, and the snapshot holds no timer
+
+### Requirement: Relational Specification
+`Harel.Core.Spec` SHALL define inductive relations `Start`, `Microstep` and `Macrostep` over snapshots, parameterised by a `Variant`, that formalise the normative prose of W3C SCXML 1.0 (enabled transitions, conflict, the optimal transition set, exit and entry order, history, `done.state` events, internal queue before external) declaratively, not as a transcription of Appendix D.
+
+#### Scenario: Optimal set is declarative
+- **WHEN** the definition of the optimal enabled transition set is read
+- **THEN** it is stated as a property of the set (every member enabled, pairwise non-conflicting, no omitted enabled transition preempting a member under the variant's priority), not as an algorithm
+
+### Requirement: Variant
+`Harel.Core` SHALL define a `Variant`: a selection policy (a priority order on conflicting transitions) and one flag per recorded erratum, with laws (the priority is a strict total order). It SHALL provide `Variant.prose` (descendant-first, then document order) and `Variant.appendixD`. Structural theorems hold for every lawful variant unless stated otherwise.
+
+#### Scenario: Variant fields
+- **WHEN** the `Variant` structure is inspected
+- **THEN** it holds the selection policy and one Boolean per erratum in `Harel.Core.Errata`
+
+### Requirement: Shipped Variants Lawful
+The package SHALL prove that `Variant.prose` and `Variant.appendixD` satisfy the variant laws.
+
+Theorem: `Harel.Core.Variant.prose_lawful`
+Theorem: `Harel.Core.Variant.appendixD_lawful`
+
+#### Scenario: Two shipped variants
+- **WHEN** `Variant.prose` and `Variant.appendixD` are inspected
+- **THEN** both satisfy the variant laws and differ exactly in the flags listed in `Harel.Core.Errata`
+
+### Requirement: Errata Are Checked Artefacts
+Each point where the W3C prose and Appendix D disagree SHALL be recorded in `Harel.Core.Errata` as a flag of `Variant`, a counterexample chart, and a theorem that `Variant.prose` and `Variant.appendixD` give different macrosteps on it. Where the prose is ambiguous, the reading SHALL be fixed by the IRP suite and the vertep differential, and the choice recorded beside the erratum.
+
+Theorem: `Harel.Core.Errata.variants_differ`
+
+#### Scenario: Erratum without counterexample
+- **WHEN** a flag is added to `Variant` with no counterexample chart
+- **THEN** `Harel.Core.Errata.variants_differ` no longer covers every flag and the build fails
+
+### Requirement: Executable Interpreter
+`Harel.Core.Interp` SHALL define executable `start`, `microstep` and `macrostep` following W3C Appendix D, parameterised by `Variant`, with `macrostep` taking fuel and possibly returning `outOfFuel`.
+
+#### Scenario: Out of fuel
+- **WHEN** a chart has an eventless transition cycle and `macrostep` runs with fuel 10
+- **THEN** it returns `outOfFuel`
+
+### Requirement: Interpreter Soundness
+The package SHALL prove that every result the interpreter returns is related by the specification.
+
+Theorem: `Harel.Core.Interp.start_sound`
+Theorem: `Harel.Core.Interp.microstep_sound`
+Theorem: `Harel.Core.Interp.macrostep_sound`
+
+#### Scenario: Soundness
+- **WHEN** `macrostep fuel v c s e` returns `ok s' effs`
+- **THEN** `Macrostep v c s e s' effs` holds
+
+### Requirement: Interpreter Completeness
+The package SHALL prove that a result the specification relates in `n` microsteps is returned by the interpreter with fuel of at least `n`.
+
+Theorem: `Harel.Core.Interp.start_complete`
+Theorem: `Harel.Core.Interp.microstep_complete`
+Theorem: `Harel.Core.Interp.macrostep_complete`
+
+#### Scenario: Completeness
+- **WHEN** `Macrostep v c s e s' effs` holds with `n` microsteps and `fuel ≥ n`
+- **THEN** `macrostep fuel v c s e` returns `ok s' effs`
+
+### Requirement: Determinism
+The package SHALL prove that the specification is deterministic: for a well-formed chart, equal snapshots, equal events and a deterministic datamodel, `Macrostep` relates to at most one next snapshot and effect list.
+
+Theorem: `Harel.Core.Spec.macrostep_deterministic`
+Theorem: `Harel.Core.Spec.start_deterministic`
+
+#### Scenario: Effects included
+- **WHEN** `Macrostep v c s e s₁ f₁` and `Macrostep v c s e s₂ f₂` hold
+- **THEN** `s₁ = s₂` and `f₁ = f₂`
+
+### Requirement: Legal Configurations
+The package SHALL prove that `Start` reaches a legal configuration and that `Microstep` preserves legality, where a configuration is legal when it contains the root, every active compound state has exactly one active child, every active parallel state has all its children active, every active state's parent is active, and no history state is active.
+
+Theorem: `Harel.Core.Spec.start_legal`
+Theorem: `Harel.Core.Spec.microstep_legal`
+
+#### Scenario: Compound exclusivity
+- **WHEN** a microstep is taken from a legal configuration
+- **THEN** no compound state has two active children afterwards
+
+#### Scenario: Parallel completeness
+- **WHEN** a parallel state is active after a microstep
+- **THEN** all its regions are active
+
+### Requirement: Transition Selection
+The package SHALL prove that the transition set the interpreter selects in each microstep is enabled, conflict-free and optimal under the variant's selection policy.
+
+Theorem: `Harel.Core.Interp.select_enabled`
+Theorem: `Harel.Core.Interp.select_conflictFree`
+Theorem: `Harel.Core.Interp.select_optimal`
+
+#### Scenario: Conflict-free set
+- **WHEN** two transitions are selected in one microstep
+- **THEN** their exit sets do not intersect
+
+#### Scenario: Priority respected
+- **WHEN** an enabled transition was omitted
+- **THEN** a selected transition preempts it under the variant's priority order
+
+### Requirement: Enabled Events
+`Harel.Core` SHALL define `enabledEvents (p : PayloadPred) (s : Snapshot) : List EventName`. The default predicate is "for some payload". An exact form SHALL take one concrete payload. The package SHALL prove that a name is in `enabledEvents p s` exactly when some event with that name and a payload satisfying `p` makes the macrostep from `s` fire at least one transition.
+
+Theorem: `Harel.Core.Spec.enabledEvents_iff`
+Theorem: `Harel.Core.Spec.enabledEventsExact_iff`
+
+#### Scenario: Payload-dependent guard
+- **WHEN** state `cart` has `<transition event="pay" cond="amount > 0">` and the payload predicate is "for some payload"
+- **THEN** `pay` is in the enabled events, and with the exact payload `{amount := 0}` it is not
+
+### Requirement: No Undeclared Locations
+The package SHALL prove that no datamodel request produced by a step names a location or data item that the chart does not declare.
+
+Theorem: `Harel.Core.Spec.requests_declared`
+
+#### Scenario: Assignment target
+- **WHEN** a step produces an assignment request
+- **THEN** its location is declared by a `<data>` of the chart or is a location expression written in the chart

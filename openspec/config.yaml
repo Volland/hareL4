@@ -1,0 +1,63 @@
+schema: spec-driven
+
+context: |
+  hareL4 is a pure Lean 4 library of verifiable and provable Harel statecharts with W3C SCXML semantics.
+  It is the proven foundation that vertep-lean (../vertep/lean/vertep-lean) will be rebased onto (milestone M6),
+  replacing vertep-lean's own chart IR, WellFormed, step and selection modules.
+  Root namespace `Harel`; one Lake package `hareL4`; licence MIT OR Apache-2.0.
+  Design decisions live in tg.md/decisions.md, external rules in tg.md/constraints.md,
+  terms in tg.md/glossary.md, milestones M0-M6 in tg.md/roadmap.md, capabilities in tg.md/capabilities.md.
+
+  Main design rules (each is a Decision in tg.md/decisions.md; do not contradict one without a superseding decision):
+  1. Semantics is W3C SCXML. The relational spec (Harel.Core.Spec) formalises the normative prose declaratively;
+     the interpreter (Harel.Core.Interp) follows Appendix D and is proven sound and complete against the spec.
+  2. Where prose and Appendix D disagree, the prose is the default. Each disagreement is an erratum: a `Variant`
+     flag, a counterexample chart and a theorem in Harel.Core.Errata. `Variant.prose` and `Variant.appendixD` ship;
+     the variant is part of chart identity (`harel:variant` on <scxml>, default prose). vertep uses appendixD.
+  3. The selection policy is a parameter of `Variant`; theorems are stated for every lawful variant where they hold.
+  4. The core is effect-pure: one session, one step, effects (send, cancel, invoke, uninvoke, log) returned as data.
+     Time, routing and child sessions live in Harel.System, never in Harel.Core.
+  5. Charts are generic over a `Datamodel`: pure and total, errors returned as values and turned into
+     `error.execution` events, `In()` answered by the core. Instances: Null, Tape (vertep), Native (typed).
+  6. Native is dynamically typed at run time with an optional static type system (data items and event payloads)
+     and a soundness theorem. Its expressiveness floor is every `conf:` construct of the mandatory W3C IRP tests.
+  7. Macrosteps may diverge: the interpreter takes fuel; Harel.Termination certifies charts for which it never runs out.
+  8. Public APIs take `WFChart` (subtype carrying WellFormed) with compiled `Fin n` tables; only parser and printer
+     see raw `Chart`. IR nodes keep foreign-namespace extensions, which the semantics ignores.
+  9. The path from SCXML text to chart is proven: a total XML-subset parser with `parse (print t) = t`, and an SCXML
+     elaborator with `parse (print c) = c`. No `partial` in Harel.Xml or Harel.Scxml.
+  10. User properties are proven by certificates: the checker runs compiled, emits an inductive invariant or witness,
+      and a verifier checked by `decide` turns it into a theorem. `native_decide` is opt-in and never in the core.
+  11. Dependencies: Lean core and Std only. No Mathlib, no Batteries. Latest stable toolchain.
+  12. Axioms: only propext, Quot.sound, Classical.choice. warningAsError on every library; no sorry anywhere.
+  13. hareL4 is a reference model, not a production runtime: List-based, clarity over speed. A faster Array/bitset
+      interpreter comes later with a refinement theorem.
+  14. Layering: Core and Xml import no other Harel library; Termination, Native, Tape, System import only Core;
+      Scxml imports Core and Xml; Check and Dsl import Core and Native; Conformance may import everything.
+
+  Milestones (OpenSpec change names): m0-core, m1-scxml, m2-tape-differential, m3-native-system-irp,
+  m4-native-types, m5-termination-check, m6-dsl-vertep-rebase. M2 (agreement with vertep's Rust core) precedes M3.
+
+rules:
+  proposal:
+    - "State which milestone (m0..m6) the change belongs to and which design rules in `context` it touches. A change that breaks a rule must propose a superseding Decision in tg.md/decisions.md."
+    - "tg: Run `tg ontology` and use its type and edge names throughout. Under Impact, list the tg.md sections this change touches (find them with `tg search`), the decisions and constraints that bind the area (`tg cypher` over `motivated_by`, `constrains` and `contradicts` edges), and the requirements it adds or modifies as `[[openspec:<capability>#<Requirement>]]`."
+  specs:
+    - "Every requirement whose text says 'SHALL prove' must name each discharging Lean theorem on its own line as `Theorem: ` followed by the fully qualified name in backticks (e.g. Theorem: `Harel.Core.Spec.macrostep_deterministic`). CI fails if the theorem is missing or uses an axiom beyond propext, Quot.sound, Classical.choice."
+    - "Use 'SHALL prove' only for properties established by a Lean theorem; use 'SHALL' plus a scenario for behaviour established by tests (IRP, differential, round-trip on corpora)."
+    - "Keep requirement text under 500 characters (openspec --strict); split a requirement rather than move rules into scenarios."
+    - "Name Lean declarations with their full `Harel.` path and say which library (Harel.Core, Harel.Xml, ...) owns them; respect the layering rule."
+    - "tg: Give every requirement a stable, unique name: code, tests and docs cite it as `[[openspec:<capability>#<Requirement>]]`, and a renamed requirement breaks those links."
+    - "tg: Give every scenario a unique name within its requirement; tests cite it as `[[openspec:<capability>#<Requirement>#<Scenario>]]`."
+  design:
+    - "For each new semantic choice, say whether it holds for every lawful Variant or only for Variant.prose, and whether it needs an erratum."
+    - "Say how the design keeps the core effect-pure, total, and free of Mathlib, Batteries, partial and native_decide."
+    - "tg: Write each decision so it can become a tg.md `Decision` section: the choice, the alternatives rejected as `<option>` elements, and its reasons as named relations from `tg ontology` (`motivated_by` a constraint or concept, `supersedes` an earlier decision)."
+    - "tg: Name the external rules the design must respect as constraints, with what each binds, so they can become `Constraint` sections with `constrains` edges."
+  tasks:
+    - "For each 'SHALL prove' requirement, include a task to state the theorem with exactly the name in its `Theorem:` line, prove it, and add it to the axiom check."
+    - "tg: For each requirement, include a task to annotate the Lean declaration that implements it with comment `@tg: implements:: [[openspec:<capability>#<Requirement>]]` on the line above it, with `{confidence: partial}` when it applies."
+    - "tg: For each scenario, include a task to annotate the test (`#guard`, `example` or test runner case) that proves it with comment `@tg: verifies:: [[openspec:<capability>#<Requirement>#<Scenario>]]` directly above it."
+    - "tg: Include a task to record the design's decisions and constraints in tg.md as typed sections with typed edge lines, using only edge names `tg ontology` lists."
+    - "tg: Include a task to update tg.md/capabilities.md for each capability touched."
+    - "End with a task to run `lake build`, the theorem and axiom check, `openspec validate --strict`, `tg check`, `lat check`, `tg ontology check` and `tg trace <capability> --gaps`, and close every gap they report."

@@ -1,0 +1,65 @@
+# native-datamodel Specification
+
+## Purpose
+Defines hareL4's own datamodel: a small expression language with a total evaluator, dynamically typed at run time, with an optional static type system for data items and event payloads and a soundness theorem for it.
+
+## Requirements
+
+### Requirement: Native Values And Expressions
+`Harel.Native` SHALL define a value type (null, Boolean, integer, string, list, record, optional) and an expression language over it (literals, data locations, record fields, list indexing, arithmetic, comparison, Boolean connectives, string concatenation, list construction and length, `_event` fields, the system variables `_sessionid`, `_name` and `_ioprocessors`, and `In()`), with a total evaluator returning `Except DmError Value`.
+
+#### Scenario: Run-time type error
+- **WHEN** an untyped chart evaluates `"a" + 1`
+- **THEN** the evaluator returns an error, and the step raises `error.execution`
+
+### Requirement: IRP Vocabulary Covered
+The Native datamodel SHALL be able to express every `conf:` attribute and element that a mandatory W3C IRP test uses. A test SHALL list the `conf:` names found in the IRP `.txml` corpus and fail when one has no translation to Native.
+
+#### Scenario: New conf name in the corpus
+- **WHEN** the IRP corpus is updated and uses a `conf:` name with no Native translation
+- **THEN** the vocabulary coverage test fails and names it
+
+### Requirement: Static Type System
+`Harel.Native` SHALL define types (Boolean, integer, string, list, record, optional and the dynamic type), typing judgements for expressions, conditions and executable content, type declarations for `<data>` items, and a decidable checker. It SHALL prove that the checker decides the typing judgement.
+
+Theorem: `Harel.Native.Typing.check_iff`
+
+#### Scenario: Ill-typed assignment
+- **WHEN** a data item declared `Int` is assigned a string expression
+- **THEN** the checker rejects the chart and names the assignment
+
+### Requirement: Typed Event Payloads
+A chart SHALL be able to declare an event signature mapping an event name to a payload type, such as `pay : {amount : Int}`. The checker SHALL type `_event.data` in a transition by the signature of the events its descriptor matches, and SHALL check that every raised or sent event with a declared name carries a payload of the declared type.
+
+#### Scenario: Payload field typed
+- **WHEN** a transition on `pay` reads `_event.data.amount` and `pay : {amount : Int}` is declared
+- **THEN** the field has type `Int` in the condition
+
+#### Scenario: Wrong payload sent
+- **WHEN** a chart raises `pay` with payload `{amount := "ten"}`
+- **THEN** the checker rejects the chart
+
+### Requirement: Type Soundness
+The package SHALL prove that from a store that matches the declared types, and an external event whose payload matches its declared signature, a macrostep of a well-typed chart raises no `error.execution` caused by a type error, leaves a store that matches the declared types, and emits only events whose payloads match their signatures.
+
+Theorem: `Harel.Native.Typing.macrostep_sound`
+Theorem: `Harel.Native.Typing.store_preserved`
+Theorem: `Harel.Native.Typing.events_conform`
+
+#### Scenario: No type errors at run time
+- **WHEN** a well-typed chart takes a macrostep on a well-typed event
+- **THEN** no `error.execution` in it is caused by a type mismatch
+
+### Requirement: Untyped Charts Still Run
+Charts without type declarations, including every imported SCXML chart that carries none, SHALL run under the dynamic semantics, with every location of the dynamic type.
+
+#### Scenario: Imported chart without types
+- **WHEN** an SCXML chart with no type declarations is imported with the Native datamodel
+- **THEN** it runs, and type mismatches surface as `error.execution`
+
+### Requirement: vertep Typed Step Hook
+The type soundness theorem SHALL be stated so that it instantiates vertep-lean's `TypedStepSoundness` extension point when vertep-lean is rebased onto hareL4.
+
+#### Scenario: Hook filled
+- **WHEN** vertep-lean is rebased onto hareL4
+- **THEN** its `TypedStepSoundness` instance for typed charts is a corollary of `Harel.Native.Typing.macrostep_sound`
