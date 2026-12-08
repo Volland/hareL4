@@ -1,6 +1,15 @@
+import Harel.Core.Basic
+import Harel.Core.Datamodel
+import Harel.Core.Variant
+import Harel.Core.Chart
+import Harel.Core.Tree
+import Harel.Core.WellFormed
+import Harel.Core.Compiled
+import Harel.Core.Null
+
 /-!
 # Harel.Core
 
-Root module of the `Harel.Core` library. Its contents arrive with the milestone that delivers it
-(see `tg.md/roadmap.md`).
+The chart IR, `WellFormed` and its decider, `WFChart` with compiled tables, the datamodel
+interface, the relational specification and the interpreter.
 -/

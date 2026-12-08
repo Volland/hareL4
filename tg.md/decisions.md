@@ -423,3 +423,45 @@ Carry `fuel : Nat` in `InvCert` and `WitnessCert`: when `Interp.macrostep fuel` 
 Require `Harel.Termination.TermCert` in `Harel.Check`: breaks the `Check -> {Core, Native}` layering rule and rejects finite-state charts that loop on a bounded counter.
 
 </option>
+
+## Preorder intervals for the state tree
+
+The `<scxml>` element is state 0 and the tree is flattened in preorder with subtree sizes, so the descendants of `i` are exactly the indices `j` with `i < j < i + size i`, and ancestry and legality reduce to arithmetic.
+
+- motivated_by:: [[constraints#vertep-lean builds without Mathlib]] {weight: primary, since: "2026-12-08"}
+- motivated_by:: [[decisions#Reference model before runtime]] {weight: secondary}
+- amends:: [[decisions#WFChart subtype and three authoring surfaces]] {since: "2026-12-08", note: "How the Fin n tables are laid out"}
+- part_of:: [[capabilities#Chart model]]
+
+<option id="intervals" outcome="chosen">
+
+Preorder numbering with subtree sizes and the interval invariant `Good` (bounds, laminar intervals, parent is the closest enclosing interval), proven once for every tree in `Harel.Core.Tree`.
+
+</option>
+
+<option id="parent-chain" outcome="rejected">
+
+Parent-pointer tables with ancestry by recursion on the parent chain: every structural proof needs well-founded recursion on depth.
+
+</option>
+
+`WellFormed` quantifies only over finite lists, so its decider is the compositional `Decidable` instance and `wellFormed_iff` holds by construction.
+
+## History defaults target non-history states
+
+A history state's single default transition has no event or condition and targets non-history states: children of its parent for shallow history, descendants for deep history. History defaults are therefore acyclic without a cycle check.
+
+- motivated_by:: [[constraints#W3C SCXML Recommendation]] {weight: primary, since: "2026-12-08", note: "SCXML 3.10 history defaults"}
+- part_of:: [[capabilities#Chart model]]
+
+<option id="non-history-targets" outcome="chosen">
+
+Forbid history targets in history defaults: entry computation never chains through defaults, and no IRP test needs such a chain.
+
+</option>
+
+<option id="acyclic-check" outcome="rejected">
+
+Allow chains and check them for cycles: entry computation would need a termination measure over default chains.
+
+</option>
