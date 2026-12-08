@@ -1,0 +1,117 @@
+import Harel.Core.Compiled
+import Harel.Core.StateSet
+
+/-!
+# Snapshots, effects and the content executor's state
+
+A `Snapshot` is everything one chart session carries between steps: configuration, history
+values, which states were ever entered (late binding), the datamodel store, the internal queue,
+active invocations, known send ids, the id counter and the termination status. A step returns
+the next snapshot and the `Effect`s for the system layer, in order.
+-/
+
+namespace Harel.Core
+
+variable {D : Datamodel}
+
+/-- Whether a session runs, has entered a top-level final state in the current macrostep
+(`halted`), or has terminated with its `<donedata>`. -/
+inductive Status (V : Type) where
+  | running
+  | halted
+  | done (data : Option V)
+
+/-- An active invocation: its id, the state that owns it and its `<invoke>`'s position. -/
+structure Invocation (n : Nat) where
+  invokeid : String
+  state : Fin n
+  index : Nat
+  autoforward : Bool
+deriving DecidableEq, Repr
+
+/-- What a step asks the outside world to do. -/
+inductive Effect (V : Type) where
+  | send (event : String) (target : Option String) (type : Option String) (sendid : String)
+      (delay : Nat) (data : Option V)
+  | cancel (sendid : String)
+  | invoke (invokeid : String) (type : Option String) (src : Option String) (data : Option V)
+      (autoforward : Bool)
+  | uninvoke (invokeid : String)
+  | forward (invokeid : String) (event : Event V)
+  | log (label : Option String) (value : Option V)
+
+/-- The state of one chart session between steps. -/
+-- @tg: implements:: [[openspec:step-semantics#Effect-Pure Session]]
+structure Snapshot (D : Datamodel) (n : Nat) where
+  config : SSet n
+  history : Vector (SSet n) n
+  entered : SSet n
+  store : D.Store
+  internal : List (Event D.Val)
+  invocations : List (Invocation n)
+  sendIds : List String
+  nextId : Nat
+  status : Status D.Val
+  /-- States entered in the current macrostep, whose invocations start at its end. -/
+  toInvoke : SSet n
+
+/-- The part of a snapshot executable content reads and writes. -/
+structure ExState (D : Datamodel) where
+  store : D.Store
+  internal : List (Event D.Val)
+  effects : List (Effect D.Val)
+  sendIds : List String
+  nextId : Nat
+
+/-- The platform event `error.execution`. -/
+def errorEvent : Event D.Val := { name := "error.execution", type := .platform }
+
+/-- Queue `error.execution`. -/
+def ExState.raiseError (st : ExState D) : ExState D :=
+  { st with internal := st.internal ++ [errorEvent] }
+
+def ExState.enqueue (st : ExState D) (e : Event D.Val) : ExState D :=
+  { st with internal := st.internal ++ [e] }
+
+def ExState.emit (st : ExState D) (f : Effect D.Val) : ExState D :=
+  { st with effects := st.effects ++ [f] }
+
+namespace Snapshot
+
+variable {n : Nat}
+
+def exState (s : Snapshot D n) (effs : List (Effect D.Val)) : ExState D :=
+  ⟨s.store, s.internal, effs, s.sendIds, s.nextId⟩
+
+def withEx (s : Snapshot D n) (st : ExState D) : Snapshot D n :=
+  { s with store := st.store, internal := st.internal, sendIds := st.sendIds, nextId := st.nextId }
+
+end Snapshot
+
+/-- The id of a state, by which `In()` and targets name it. -/
+def WFChart.find (c : WFChart D) (id : String) : Option (Fin c.n) :=
+  (List.finRange c.n).find? (fun i => (c.state i).id == id)
+
+/-- The context the datamodel evaluates in: `In(id)` against a configuration. -/
+def ctxOf (c : WFChart D) (cfg : SSet c.n) : Ctx :=
+  ⟨fun id => match c.find id with | some i => cfg.mem i | none => false⟩
+
+/-- CSS2 durations (`5s`, `0.5s`, `200ms`), in milliseconds. -/
+def parseDelay (s : String) : Option Nat :=
+  let cs : List Char := (s.toList.dropWhile Char.isWhitespace).reverse.dropWhile Char.isWhitespace |>.reverse
+  let digits (l : List Char) := l.all Char.isDigit && !l.isEmpty
+  let num (l : List Char) : Nat := l.foldl (fun a ch => 10 * a + (ch.toNat - '0'.toNat)) 0
+  let parse (body : List Char) (scale : Nat) : Option Nat :=
+    match body.splitOn '.' with
+    | [w] => if digits w then some (num w * scale) else none
+    | [w, f] =>
+      if digits w && digits f then
+        let f3 := (f ++ ['0', '0', '0']).take 3
+        some (num w * scale + num f3 * scale / 1000)
+      else none
+    | _ => none
+  if cs.reverse.take 2 == ['s', 'm'] then parse (cs.take (cs.length - 2)) 1
+  else if cs.reverse.take 1 == ['s'] then parse (cs.take (cs.length - 1)) 1000
+  else none
+
+end Harel.Core

@@ -465,3 +465,48 @@ Forbid history targets in history defaults: entry computation never chains throu
 Allow chains and check them for cycles: entry computation would need a termination measure over default chains.
 
 </option>
+
+## Fuel counts stabilisation steps
+
+`start` and `macrostep` take fuel, and each eventless microstep, internal event and extra invocation round costs one unit. `StartN` and `MacrostepN` count the same steps, so completeness says a derivation of `n` steps is computed with fuel `n`.
+
+- motivated_by:: [[constraints#Macrosteps can diverge]] {weight: primary, since: "2026-12-08"}
+- amends:: [[decisions#Relational spec, verified interpreter and termination certificate]] {since: "2026-12-08", note: "What one unit of interpreter fuel pays for"}
+- part_of:: [[capabilities#Step semantics]]
+
+<option id="microstep-fuel" outcome="rejected">
+
+Count only microsteps: a chart that raises internal events no transition takes would loop without consuming fuel, so `settle` would not be structurally recursive.
+
+</option>
+
+## Transition domains computed once per microstep
+
+A transition's exit set and entry pass use the same domain, computed from the history before the microstep records any. Appendix D recomputes the domain after recording history.
+
+- motivated_by:: [[decisions#The specification formalises the prose]] {weight: primary, since: "2026-12-08"}
+- part_of:: [[capabilities#Step semantics]]
+
+<option id="recompute" outcome="rejected">
+
+Recompute the domain for entry, as Appendix D does: legality would need a proof that recording history never moves a domain.
+
+</option>
+
+With one domain per transition, the domains of distinct selected transitions are distinct and not nested, because their exit sets are disjoint and non-empty. Legality follows. The recomputation could only differ for a history target whose parent the microstep exits; the vertep differential (M2) checks that it never does.
+
+## Errata checked by kernel evaluation
+
+Each erratum's counterexample is checked by evaluating the interpreter in the kernel with `decide +kernel`, and soundness carries the result to the specification.
+
+- motivated_by:: [[constraints#Native decide adds an axiom]] {weight: primary, since: "2026-12-08"}
+- motivated_by:: [[decisions#Errata are variants and part of chart identity]] {weight: secondary}
+- part_of:: [[capabilities#Step semantics]]
+
+<option id="errata-native-decide" outcome="rejected">
+
+Check counterexamples with `native_decide`: it adds an axiom that trusts the compiler, which the axiom check forbids.
+
+</option>
+
+The greedy optimal set sorts with a structural insertion sort, because the kernel does not unfold `List.mergeSort`. The errata are `nestedParallelDone` and `transitionOrder`. Under `transitionOrder`, prose 3.13 runs transition content in document order, and Appendix D runs it in the order of the atomic states that selected the transitions.

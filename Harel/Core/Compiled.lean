@@ -59,10 +59,10 @@ def isDescendant (a j : Fin c.n) : Bool := a.1 < j.1 && j.1 < a.1 + c.size a
 def isCompound (a : Fin c.n) : Bool := c.kind a == .state
 
 /-- The least common compound ancestor of `i` and the states `js`: the deepest compound proper
-ancestor of `i` that is an ancestor of, or equal to, every state in `js` (W3C `findLCCA`). -/
+ancestor of `i` that is a proper ancestor of every state in `js` (W3C `findLCCA`). -/
 def lcca (i : Fin c.n) (js : List (Fin c.n)) : Fin c.n :=
   ((List.finRange c.n).filter (fun a =>
-    c.isDescendant a i && js.all (fun j => a == j || c.isDescendant a j) && c.isCompound a)
+    c.isDescendant a i && js.all (fun j => c.isDescendant a j) && c.isCompound a)
   ).getLast?.getD c.root
 
 /-! ## Structural facts -/
@@ -200,32 +200,31 @@ theorem docOrder_spec (i : Fin c.n) :
   simp [WFChart.docOrder, WFChart.state, WFChart.node, WFChart.nodes_eq, List.getElem?_map,
     List.getElem?_eq_getElem (show i.1 < (flat none 0 0 c.1.root).length from i.2)]
 
-/-- The least common compound ancestor table is correct: for a state `i` other than the root,
-`lcca i js` is a compound proper ancestor of `i` and an ancestor of (or equal to) every state
-in `js`, and every other such state is an ancestor of it. -/
-theorem lcca_spec (i : Fin c.n) (js : List (Fin c.n)) (hi : i ≠ c.root) :
+/-- The least common compound ancestor table is correct: for states other than the root,
+`lcca i js` is a compound proper ancestor of `i` and of every state in `js`, and every other
+such state is an ancestor of it. -/
+theorem lcca_spec (i : Fin c.n) (js : List (Fin c.n)) (hi : i ≠ c.root)
+    (hjs : ∀ j ∈ js, j ≠ c.root) :
     let a := c.lcca i js
-    c.isDescendant a i = true ∧ (∀ j ∈ js, a = j ∨ c.isDescendant a j = true) ∧
+    c.isDescendant a i = true ∧ (∀ j ∈ js, c.isDescendant a j = true) ∧
     c.isCompound a = true ∧
-    ∀ a' : Fin c.n, c.isDescendant a' i = true → (∀ j ∈ js, a' = j ∨ c.isDescendant a' j = true) →
+    ∀ a' : Fin c.n, c.isDescendant a' i = true → (∀ j ∈ js, c.isDescendant a' j = true) →
       c.isCompound a' = true → a' = a ∨ c.isDescendant a' a = true := by
   intro a
   let P : Fin c.n → Bool := fun a =>
-    c.isDescendant a i && js.all (fun j => a == j || c.isDescendant a j) && c.isCompound a
+ c.isDescendant a i && js.all (fun j => c.isDescendant a j) && c.isCompound a
   have hi' : i.1 ≠ 0 := by intro h; apply hi; ext; simp [h]
   have hroot : P c.root = true := by
-    simp only [P, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, beq_iff_eq]
-    refine ⟨⟨?_, fun j _ => ?_⟩, ?_⟩
+    simp only [P, Bool.and_eq_true, List.all_eq_true]
+    refine ⟨⟨?_, fun j hjm => ?_⟩, ?_⟩
     · simp only [WFChart.isDescendant, WFChart.root, WFChart.size_zero, Bool.and_eq_true,
         decide_eq_true_iff]
       exact ⟨decide_eq_true (Nat.pos_of_ne_zero hi'), by rw [Nat.zero_add]; exact i.2⟩
-    · by_cases hj : j = c.root
-      · exact Or.inl hj.symm
-      · right
-        have hj' : j.1 ≠ 0 := by intro h; apply hj; ext; simp [h]
-        simp only [WFChart.isDescendant, WFChart.root, WFChart.size_zero, Bool.and_eq_true,
-          decide_eq_true_iff]
-        exact ⟨decide_eq_true (Nat.pos_of_ne_zero hj'), by rw [Nat.zero_add]; exact j.2⟩
+    · have hj := hjs j hjm
+      have hj' : j.1 ≠ 0 := by intro h; apply hj; ext; simp [h]
+      simp only [WFChart.isDescendant, WFChart.root, WFChart.size_zero, Bool.and_eq_true,
+        decide_eq_true_iff]
+      exact ⟨decide_eq_true (Nat.pos_of_ne_zero hj'), by rw [Nat.zero_add]; exact j.2⟩
     · simp [WFChart.isCompound, WFChart.kind_root]
   have hmem : c.root ∈ (List.finRange c.n).filter P :=
     List.mem_filter.mpr ⟨List.mem_finRange _, hroot⟩
@@ -237,10 +236,10 @@ theorem lcca_spec (i : Fin c.n) (js : List (Fin c.n)) (hi : i ≠ c.root) :
   have hPy : P y = true := (List.mem_filter.mp (List.mem_of_getLast? hy)).2
   have hsorted := (List.pairwise_lt_finRange c.n).filter P
   rw [ha]
-  simp only [P, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, beq_iff_eq] at hPy
+  simp only [P, Bool.and_eq_true, List.all_eq_true] at hPy
   refine ⟨hPy.1.1, hPy.1.2, hPy.2, fun a' h1 h2 h3 => ?_⟩
   have hPa' : P a' = true := by
-    simp only [P, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, beq_iff_eq]
+    simp only [P, Bool.and_eq_true, List.all_eq_true]
     exact ⟨⟨h1, h2⟩, h3⟩
   have hle : a' ≤ y := le_of_mem_getLast? hsorted (List.mem_filter.mpr ⟨List.mem_finRange _, hPa'⟩) hy
   by_cases heq : a' = y

@@ -16,10 +16,13 @@ inductive Erratum where
   raises `done.state`. The prose raises it whenever all children of a parallel state are in
   final states. -/
   | nestedParallelDone
+  /-- W3C 3.13 executes the selected transitions' content "in document order"; Appendix D
+  executes it in the order of the atomic states that selected the transitions. -/
+  | transitionOrder
 deriving DecidableEq, Repr, Inhabited
 
 /-- Every erratum, for statements that quantify over them. -/
-def Erratum.all : List Erratum := [.nestedParallelDone]
+def Erratum.all : List Erratum := [.nestedParallelDone, .transitionOrder]
 
 theorem Erratum.mem_all (e : Erratum) : e ∈ Erratum.all := by cases e <;> simp [Erratum.all]
 
@@ -37,21 +40,25 @@ structure Variant where
   policy : Policy
   /-- `Erratum.nestedParallelDone` follows Appendix D. -/
   nestedParallelDone : Bool
+  /-- `Erratum.transitionOrder` follows Appendix D. -/
+  transitionOrder : Bool
 deriving DecidableEq, Repr, Inhabited
 
 /-- The value of an erratum flag. -/
 def Variant.flag (v : Variant) : Erratum → Bool
   | .nestedParallelDone => v.nestedParallelDone
+  | .transitionOrder => v.transitionOrder
 
 /-- Set one erratum flag. -/
 def Variant.setFlag (v : Variant) : Erratum → Bool → Variant
   | .nestedParallelDone, b => { v with nestedParallelDone := b }
+  | .transitionOrder, b => { v with transitionOrder := b }
 
 /-- The W3C prose: the default. -/
-def Variant.prose : Variant := ⟨.sourcePostorder, false⟩
+def Variant.prose : Variant := ⟨.sourcePostorder, false, false⟩
 
 /-- W3C Appendix D, the reading vertep's Rust core follows. -/
-def Variant.appendixD : Variant := ⟨.sourcePostorder, true⟩
+def Variant.appendixD : Variant := ⟨.sourcePostorder, true, true⟩
 
 /-- The `harel:variant` attribute value of a variant, when it is a named one. -/
 def Variant.name? (v : Variant) : Option String :=

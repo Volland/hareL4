@@ -17,6 +17,8 @@ Delivered by change `m0-chart-model`: `Harel.Core.Chart`, `Harel.Core.Tree`, `Ha
 
 The relational spec (factored guard evaluation, DAG-kernel optimal sets), variants, per-flag errata, fuel-taking interpreter, legality, determinism and three-tier enabled events. Library `Harel.Core`, milestone [[roadmap#M0 Core]]. OpenSpec: `step-semantics`.
 
+Delivered by change `m0-step-semantics`: `Harel.Core.Select`, `Optimal`, `Plan`, `Step`, `Sound`, `Enabled`, `Declared`, `Errata` and `Legal`. The design is in [[decisions#Fuel counts stabilisation steps]], [[decisions#Transition domains computed once per microstep]] and [[decisions#Errata checked by kernel evaluation]].
+
 ## Termination
 
 The full-internal-causal-graph termination certificate and fuel-free `startTotal` and `macrostepTotal` on arbitrary snapshots. Library `Harel.Termination`, milestone [[roadmap#M5 Termination and checking]]. OpenSpec: `termination`.

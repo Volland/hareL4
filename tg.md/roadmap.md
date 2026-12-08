@@ -23,7 +23,7 @@ flowchart LR
 
 Chart IR, `WellFormed` with its proven decider, `WFChart`, the datamodel interface with Null, the relational specification, variants, the interpreter and its structural theorems.
 
-Exit: interpreter soundness and completeness, legal configurations, selection, determinism and enabled events are proven, and CI runs the theorem and axiom checks. OpenSpec changes `m0-verification-hygiene` (delivered), `m0-chart-model` (delivered), `m0-datamodel` and `m0-step-semantics`.
+Exit: interpreter soundness and completeness, legal configurations, selection, determinism and enabled events are proven, and CI runs the theorem and axiom checks. OpenSpec changes `m0-verification-hygiene` (delivered), `m0-chart-model` (delivered), `m0-step-semantics` (delivered) and `m0-datamodel`.
 
 ## M1 XML and SCXML
 

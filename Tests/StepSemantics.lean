@@ -1,0 +1,217 @@
+import Harel.Core
+
+/-! Tests for the `step-semantics` capability (and the chart-model scenarios that need a step). -/
+
+open Harel.Core
+
+namespace StepSemanticsTests
+
+def atomic {D : Datamodel} (id : String) (ts : List (Transition D) := [])
+    (en : List (Block D) := []) : State D :=
+  .mk id .state none ts en [] [] [] [] none []
+
+def compound {D : Datamodel} (id : String) (kids : List (State D)) (ts : List (Transition D) := []) :
+    State D :=
+  .mk id .state none ts [] [] kids [] [] none []
+
+def parallel {D : Datamodel} (id : String) (kids : List (State D)) (ts : List (Transition D) := []) :
+    State D :=
+  .mk id .parallel none ts [] [] kids [] [] none []
+
+def ext (e : String) : Event Null.Val := { name := e, type := .external }
+
+/-- The ids of the active states. -/
+def ids {D : Datamodel} (c : WFChart D) (cfg : SSet c.n) : List String :=
+  cfg.toList.map fun i => (c.state i).id
+
+/-- Start, then feed external events; the final configuration and all effects, or `none` when
+out of fuel. -/
+def runOn {D : Datamodel} (v : Variant) (c : WFChart D) (evs : List (Event D.Val)) :
+    Option (List String × List (Effect D.Val)) :=
+  match Interp.start 10 v c with
+  | .outOfFuel => none
+  | .ok s effs =>
+    let step (acc : Option (Snapshot D c.n × List (Effect D.Val))) (e : Event D.Val) :=
+      acc.bind fun (s, effs) => match Interp.macrostep 10 v c s e with
+        | .ok s' effs' => some (s', effs ++ effs')
+        | .outOfFuel => none
+    (evs.foldl step (some (s, effs))).map fun (s, effs) => (ids c s.config, effs)
+
+def sends {V : Type} : List (Effect V) → List (String × Option String × String × Nat)
+  | [] => []
+  | .send e _ _ id d _ :: r => (e, none, id, d) :: sends r
+  | _ :: r => sends r
+
+-- @tg: verifies:: [[openspec:step-semantics#Effect-Pure Session#Delayed send is an effect]]
+def delayed : WFChart Null := ⟨{ states := [
+  atomic "a" [{ events := ["go"], targets := ["b"], body := [.send
+    { event := some (.lit "t"), delay := some (.lit "5s"), id := .lit "x" }] }],
+  atomic "b"] }, by decide⟩
+#guard (runOn .prose delayed [ext "go"]).map (fun r => (r.1, sends r.2)) ==
+  some (["", "b"], [("t", none, "x", 5000)])
+
+-- @tg: verifies:: [[openspec:step-semantics#Relational Specification#Optimal set is declarative]]
+example (v : Variant) (c : WFChart Null) (cfg : SSet c.n) (hist : Vector (SSet c.n) c.n)
+    (cands : List (TId c.n)) (S : TId c.n → Bool) :
+    Spec.Optimal v c cfg hist cands S ↔
+      (∀ t, S t = true → t ∈ cands) ∧
+      (∀ t u, S t = true → S u = true → t ≠ u → c.conflict cfg hist t u = false) ∧
+      (∀ t ∈ cands, S t = false →
+        ∃ u, S u = true ∧ c.conflict cfg hist t u = true ∧ v.policy.before c u t = true) :=
+  Iff.rfl
+
+-- @tg: verifies:: [[openspec:step-semantics#Variant#Variant fields]]
+example (v : Variant) : Policy × Bool × Bool := (v.policy, v.nestedParallelDone, v.transitionOrder)
+#guard Erratum.all.all fun e => (Variant.prose.setFlag e true).flag e
+
+-- @tg: verifies:: [[openspec:step-semantics#Shipped Variants Lawful#Two shipped variants]]
+example : Variant.prose.Lawful ∧ Variant.appendixD.Lawful :=
+  ⟨Variant.prose_lawful, Variant.appendixD_lawful⟩
+#guard Variant.prose.policy == Variant.appendixD.policy &&
+  Erratum.all.all fun e => Variant.prose.flag e != Variant.appendixD.flag e
+
+-- @tg: verifies:: [[openspec:step-semantics#Errata Are Checked Artefacts#Erratum without counterexample]]
+example (e : Erratum) : Errata.Witness (Errata.chartOf e) e := Errata.variants_differ e
+
+-- @tg: verifies:: [[openspec:step-semantics#Executable Interpreter#Out of fuel]]
+def cycle : WFChart Null := ⟨{ states := [
+  atomic "s0" [{ events := ["go"], targets := ["a"] }],
+  atomic "a" [{ targets := ["b"] }], atomic "b" [{ targets := ["a"] }]] }, by decide⟩
+#guard match Interp.start 10 .prose cycle with
+  | .ok s _ => match Interp.macrostep 10 .prose cycle s (ext "go") with
+    | .outOfFuel => true
+    | .ok _ _ => false
+  | .outOfFuel => false
+
+-- @tg: verifies:: [[openspec:step-semantics#Interpreter Soundness#Soundness]]
+example (fuel : Nat) (v : Variant) (c : WFChart Null) (s s' : Snapshot Null c.n) (e : Event Unit)
+    (effs : List (Effect Unit)) (h : Interp.macrostep fuel v c s e = .ok s' effs) :
+    Spec.Macrostep v c s e s' effs :=
+  let ⟨k, _, hk⟩ := Interp.macrostep_sound fuel v c s s' e effs h; ⟨k, hk⟩
+
+-- @tg: verifies:: [[openspec:step-semantics#Interpreter Completeness#Completeness]]
+example (fuel n : Nat) (v : Variant) (c : WFChart Null) (s s' : Snapshot Null c.n) (e : Event Unit)
+    (effs : List (Effect Unit)) (h : Spec.MacrostepN v c s e n s' effs) (hf : n ≤ fuel) :
+    Interp.macrostep fuel v c s e = .ok s' effs :=
+  Interp.macrostep_complete fuel n v c s s' e effs h hf
+
+-- @tg: verifies:: [[openspec:step-semantics#Determinism#Effects included]]
+example (v : Variant) (c : WFChart Null) (s s₁ s₂ : Snapshot Null c.n) (e : Event Unit)
+    (f₁ f₂ : List (Effect Unit)) (h₁ : Spec.Macrostep v c s e s₁ f₁)
+    (h₂ : Spec.Macrostep v c s e s₂ f₂) : s₁ = s₂ ∧ f₁ = f₂ :=
+  Spec.macrostep_deterministic v c s e s₁ s₂ f₁ f₂ h₁ h₂
+
+/-- `P` is parallel with regions `A` (`a1 → a2` on `go`) and `B` (`b1`, `b2`). -/
+def regions : WFChart Null := ⟨{ states := [
+  parallel "P" [
+    compound "A" [atomic "a1" [{ events := ["go"], targets := ["a2"] }], atomic "a2"],
+    compound "B" [atomic "b1" [{ events := ["go"], targets := ["b2"] }], atomic "b2"]]] }, by decide⟩
+
+-- @tg: verifies:: [[openspec:step-semantics#Legal Configurations#Compound exclusivity]]
+example (v : Variant) (c : WFChart Null) (m m' : Mach Null c.n) (ev : Option String)
+    (h : Spec.Microstep v c m ev m') (hL : Legal c m.snap.config) : Legal c m'.snap.config :=
+  Spec.microstep_legal v c m m' ev h hL
+#guard (runOn .prose regions [ext "go"]).map (·.1) == some ["", "P", "A", "a2", "B", "b2"]
+
+-- @tg: verifies:: [[openspec:step-semantics#Legal Configurations#Parallel completeness]]
+example (v : Variant) (c : WFChart Null) (s : Snapshot Null c.n) (effs : List (Effect Unit))
+    (h : Spec.Start v c s effs) : Legal c s.config :=
+  Spec.start_legal v c s effs h
+#guard (runOn .prose regions []).map (·.1) == some ["", "P", "A", "a1", "B", "b1"]
+
+/-- `p` holds `a`; both `a` and `p` take `go`, to different targets. -/
+def nested : WFChart Null := ⟨{ states := [
+  compound "p" [atomic "a" [{ events := ["go"], targets := ["x"] }]]
+    [{ events := ["go"], targets := ["y"] }],
+  atomic "x", atomic "y"] }, by decide⟩
+
+-- @tg: verifies:: [[openspec:step-semantics#Transition Selection#Conflict-free set]]
+example (v : Variant) (c : WFChart Null) (m m' : Mach Null c.n) (ev : Option String)
+    (cands : List (TId c.n)) (S : TId c.n → Bool) (h : Interp.select v c m ev = (cands, S, m'))
+    (t u : TId c.n) (ht : S t = true) (hu : S u = true) (hne : t ≠ u) (s : Fin c.n) :
+    ¬ ((c.exitSet m.snap.config m.snap.history t).mem s = true ∧
+      (c.exitSet m.snap.config m.snap.history u).mem s = true) :=
+  Interp.select_conflictFree v c m ev cands S m' h t u ht hu hne s
+#guard (runOn .prose regions [ext "go"]).isSome
+
+-- @tg: verifies:: [[openspec:step-semantics#Transition Selection#Priority respected]]
+example (v : Variant) (c : WFChart Null) (m m' : Mach Null c.n) (ev : Option String)
+    (cands : List (TId c.n)) (S : TId c.n → Bool) (h : Interp.select v c m ev = (cands, S, m')) :
+    Spec.Optimal v c m.snap.config m.snap.history cands S :=
+  Interp.select_optimal v c m ev cands S m' h
+-- the descendant's transition preempts its ancestor's
+#guard (runOn .prose nested [ext "go"]).map (·.1) == some ["", "x"]
+
+/-- A datamodel whose one condition is `amount > 0` on the bound event's payload. -/
+def Pay : Datamodel where
+  Expr := Unit
+  Loc := String
+  Val := Nat
+  Store := Option Nat
+  init := none
+  evalCond s _ _ := .ok (decide (0 < s.getD 0), s)
+  evalExpr s _ _ := .ok (s.getD 0, s)
+  read _ _ _ := .error ⟨"undeclared"⟩
+  assign _ _ _ _ := .error ⟨"undeclared"⟩
+  bindLoc _ _ _ := .error ⟨"undeclared"⟩
+  declare s _ _ := .ok ((), s)
+  bindEvent _ e := e.data
+  items _ := .ok []
+  ofString _ := 0
+  ofNat n := n
+  toStr _ := none
+  locName l := l
+  record _ := 0
+
+def cart : WFChart Pay := ⟨{ states := [
+  atomic "cart" [{ events := ["pay"], cond := some (), targets := ["paid"] },
+    { events := ["undo"], targets := ["cart"] }],
+  atomic "paid"] }, by decide⟩
+
+def cartStart : Option (Snapshot Pay cart.n) :=
+  match Interp.start 10 .prose cart with | .ok s _ => some s | .outOfFuel => none
+
+-- @tg: verifies:: [[openspec:step-semantics#Enabled Events#Payload-dependent guard]]
+#guard cartStart.any fun s => (enabledEvents .prose cart s [(10 : Nat)]).contains "pay"
+#guard cartStart.any fun s => !(enabledEventsExact .prose cart s (0 : Nat)).contains "pay"
+#guard cartStart.any fun s => (candidateEvents cart s.config).contains "pay"
+
+/-- `<assign>` to an undeclared location raises `error.execution`. -/
+def assigning : WFChart Pay := ⟨{ states := [
+  atomic "a" [{ events := ["go"], targets := ["b"], body := [.assign "nowhere" ()] }],
+  atomic "b" [{ events := ["error.execution"], targets := ["err"] }],
+  atomic "err"] }, by decide⟩
+
+-- @tg: verifies:: [[openspec:step-semantics#No Undeclared Locations#Assignment target]]
+example (v : Variant) (c : WFChart Pay) (s : Snapshot Pay c.n) cands S cfg d
+    (h : Instr.declare cfg d ∈ (mkPlan v c s cands S).instrs) :
+    c.1.binding = .late ∧ ∃ st, s.entered.mem st = false ∧ d ∈ (c.state st).data :=
+  (Spec.requests_declared v c).2.2 s cands S cfg d h
+#guard (runOn .prose assigning [{ name := "go", type := .external }]).map (·.1) == some ["", "err"]
+
+/-! ## chart-model scenarios that need a step -/
+
+def vt (name value : String) : Extension :=
+  { ns := "https://w3id.org/vertep/vt#", name := name, value := .attr value }
+
+def plainChart : WFChart Null := ⟨{ states := [
+  atomic "s1" [{ events := ["go"], targets := ["s2"] }], atomic "s2"] }, by decide⟩
+def decoratedChart : WFChart Null := ⟨{ states := [
+  .mk "s1" .state none [{ events := ["go"], targets := ["s2"], extensions := [vt "note" "x"] }]
+    [] [] [] [] [] none
+    [{ ns := "https://w3id.org/vertep/vt#", name := "decide", value := .attr "true" }],
+  atomic "s2"] }, by decide⟩
+
+-- @tg: verifies:: [[openspec:chart-model#Extensions Preserved#Semantics ignores extensions]]
+#guard (runOn .prose plainChart [ext "go"]).map (·.1) ==
+  (runOn .prose decoratedChart [ext "go"]).map (·.1)
+#guard (runOn .prose plainChart [ext "go"]).map (·.2.length) ==
+  (runOn .prose decoratedChart [ext "go"]).map (·.2.length)
+
+-- @tg: verifies:: [[openspec:chart-model#WFChart With Compiled Tables#Public API takes WFChart]]
+example : Nat → Variant → WFChart Null → Result Null plainChart.n := fun f v _ =>
+  Interp.start f v plainChart
+example {D : Datamodel} : (fuel : Nat) → (v : Variant) → (c : WFChart D) → Snapshot D c.n →
+    Event D.Val → Result D c.n := Interp.macrostep
+
+end StepSemanticsTests

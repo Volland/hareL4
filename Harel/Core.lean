@@ -6,6 +6,18 @@ import Harel.Core.Tree
 import Harel.Core.WellFormed
 import Harel.Core.Compiled
 import Harel.Core.Null
+import Harel.Core.StateSet
+import Harel.Core.Snapshot
+import Harel.Core.Exec
+import Harel.Core.Select
+import Harel.Core.Optimal
+import Harel.Core.Plan
+import Harel.Core.Step
+import Harel.Core.Sound
+import Harel.Core.Enabled
+import Harel.Core.Declared
+import Harel.Core.Errata
+import Harel.Core.Legal
 
 /-!
 # Harel.Core

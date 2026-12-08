@@ -58,6 +58,8 @@ structure Datamodel where
   read : Store → Ctx → Loc → Except DmError (Val × Store)
   /-- Assign a value to a location; an undeclared location is an error. -/
   assign : Store → Ctx → Loc → Val → Except DmError (Unit × Store)
+  /-- Bind a `<foreach>` item or index location, declaring it if it does not exist. -/
+  bindLoc : Store → Loc → Val → Except DmError (Unit × Store)
   /-- Declare a `<data>` item with an optional initial value. -/
   declare : Store → String → Option Val → Except DmError (Unit × Store)
   /-- Bind `_event`. -/
@@ -70,6 +72,8 @@ structure Datamodel where
   ofNat : Nat → Val
   /-- A value as a string, when it is one (`eventexpr`, `targetexpr`, `delayexpr`). -/
   toStr : Val → Option String
+  /-- The name a location contributes to a `namelist` payload. -/
+  locName : Loc → String
   /-- Name-value pairs as one value (`<send>` and `<donedata>` payloads). -/
   record : List (String × Val) → Val
 

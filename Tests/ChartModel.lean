@@ -17,12 +17,14 @@ def Toy : Datamodel where
   evalExpr s _ e := .ok (e, s)
   read s _ l := match s.lookup l with | some v => .ok (v, s) | none => .error ⟨"undeclared"⟩
   assign s _ l v := if (s.lookup l).isSome then .ok ((), (l, v) :: s) else .error ⟨"undeclared"⟩
+  bindLoc s l v := .ok ((), (l, v) :: s)
   declare s id v := .ok ((), (id, v.getD 0) :: s)
   bindEvent s _ := s
   items _ := .ok []
   ofString _ := 0
   ofNat n := n
   toStr _ := none
+  locName l := l
   record _ := 0
 
 def atomic {D : Datamodel} (id : String) (ts : List (Transition D) := []) : State D :=
@@ -77,6 +79,7 @@ def nested : WFChart Null :=
 #guard (nested.children ⟨1, by decide⟩).map Fin.val == [2, 3]
 #guard (nested.lcca ⟨2, by decide⟩ [⟨4, by decide⟩]).val == 0
 #guard (nested.lcca ⟨2, by decide⟩ [⟨3, by decide⟩]).val == 1
+#guard (nested.lcca ⟨2, by decide⟩ [⟨1, by decide⟩]).val == 0
 example {p s : State Null} (hp : Sub p nested.1.root) (hs : s ∈ p.children) (i j : Fin nested.n)
     (hi : nested.state i = p) (hj : nested.state j = s) : nested.parent j = some i :=
   (Compiled.parent_spec nested hp hs).2 i j hi hj

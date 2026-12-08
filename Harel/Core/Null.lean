@@ -30,12 +30,14 @@ def Null : Datamodel where
   evalExpr _ _ _ := .error ⟨"the null datamodel has no expressions"⟩
   read _ _ l := nomatch l
   assign _ _ l _ := nomatch l
+  bindLoc _ l _ := nomatch l
   declare _ _ _ := .error ⟨"the null datamodel has no data"⟩
   bindEvent s _ := s
   items _ := .error ⟨"the null datamodel has no arrays"⟩
   ofString _ := ()
   ofNat _ := ()
   toStr _ := none
+  locName l := nomatch l
   record _ := ()
 
 /-- Null conditions are read-only. -/

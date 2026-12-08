@@ -37,7 +37,7 @@ Theorem: `Harel.Core.Variant.appendixD_lawful`
 - **THEN** both satisfy the variant laws and differ exactly in the flags listed in `Harel.Core.Errata`
 
 ### Requirement: Errata Are Checked Artefacts
-Each point where W3C prose and Appendix D disagree SHALL be a constructor of `Erratum` in `Harel.Core.Errata` with a counterexample chart, and the package SHALL prove that toggling that single erratum flag on `Variant.prose` yields a different macrostep. Ambiguous prose readings SHALL be fixed by the IRP suite and vertep differential and documented beside the erratum.
+Each point where W3C prose and Appendix D disagree SHALL be a constructor of `Erratum` with a counterexample chart in `Harel.Core.Errata`, and the package SHALL prove that toggling that single flag on `Variant.prose` changes a macrostep. The errata are `nestedParallelDone` and `transitionOrder`. Ambiguous prose readings SHALL be fixed by the IRP suite and vertep differential.
 
 Theorem: `Harel.Core.Errata.variants_differ`
 
@@ -46,7 +46,7 @@ Theorem: `Harel.Core.Errata.variants_differ`
 - **THEN** `Harel.Core.Errata.variants_differ` no longer covers every flag and the build fails
 
 ### Requirement: Executable Interpreter
-`Harel.Core.Interp` SHALL define executable `start`, `microstep` and `macrostep` following W3C Appendix D, parameterised by `Variant`, with both `start` and `macrostep` taking microstep fuel and returning `outOfFuel` when initial or event-driven stabilization does not finish within that bound.
+`Harel.Core.Interp` SHALL define executable `start`, `microstep` and `macrostep` following W3C Appendix D, parameterised by `Variant`. `start` and `macrostep` SHALL take step fuel, where each eventless microstep, internal event and extra invocation round costs one unit, and return `outOfFuel` when stabilisation does not finish within it.
 
 #### Scenario: Out of fuel
 - **WHEN** a chart has an eventless transition cycle and `macrostep` runs with fuel 10
@@ -64,14 +64,14 @@ Theorem: `Harel.Core.Interp.macrostep_sound`
 - **THEN** `Macrostep v c s e s' effs` holds
 
 ### Requirement: Interpreter Completeness
-The package SHALL prove that any `Start` or `Macrostep` derivation taking `n` microsteps (and any `Microstep` derivation) is returned by the interpreter when supplied fuel of at least `n`.
+The package SHALL prove that any `Start` or `Macrostep` derivation taking `n` steps, as `StartN` and `MacrostepN` count them, is returned by the interpreter when supplied fuel of at least `n`, and that any `Microstep` derivation is the interpreter's microstep.
 
 Theorem: `Harel.Core.Interp.start_complete`
 Theorem: `Harel.Core.Interp.microstep_complete`
 Theorem: `Harel.Core.Interp.macrostep_complete`
 
 #### Scenario: Completeness
-- **WHEN** `Macrostep v c s e s' effs` holds with `n` microsteps and `fuel ≥ n`
+- **WHEN** `Macrostep v c s e s' effs` holds with `n` steps and `fuel ≥ n`
 - **THEN** `macrostep fuel v c s e` returns `ok s' effs`
 
 ### Requirement: Determinism
@@ -85,7 +85,7 @@ Theorem: `Harel.Core.Spec.start_deterministic`
 - **THEN** `s₁ = s₂` and `f₁ = f₂`
 
 ### Requirement: Legal Configurations
-The package SHALL prove that `Start` reaches a legal configuration and that `Microstep` preserves legality, where a configuration is legal when it contains the root, every active compound state has exactly one active child, every active parallel state has all its children active, every active state's parent is active, and no history state is active.
+The package SHALL prove that `Start` reaches a legal configuration and that `Microstep` preserves legality. A configuration is legal when it contains the root, every active non-atomic `<state>` has exactly one active child, every active parallel state has all its non-history children active, every active state's parent is active, and no history state is active.
 
 Theorem: `Harel.Core.Spec.start_legal`
 Theorem: `Harel.Core.Spec.microstep_legal`
@@ -114,7 +114,7 @@ Theorem: `Harel.Core.Interp.select_optimal`
 - **THEN** a selected transition preempts it under the variant's priority order
 
 ### Requirement: Enabled Events
-`Harel.Core` SHALL define `candidateEvents` (descriptor-matched active transitions for any `D`), `enabledEvents (payloads : List D.Val)` (for read-only guards), and `enabledEventsExact (payload : D.Val)`. The package SHALL prove `candidateEvents` over-approximates firing events and the exact forms characterize firing on stable snapshots.
+`Harel.Core` SHALL define `candidateEvents` (descriptors of active transitions), `enabledEvents (payloads : List D.Val)` and `enabledEventsExact (payload : D.Val)`, the candidates that fire as event names. The package SHALL prove `candidateEvents` matches every firing event and the other two characterise firing.
 
 Theorem: `Harel.Core.Spec.candidateEvents_complete`
 Theorem: `Harel.Core.Spec.enabledEvents_iff`
