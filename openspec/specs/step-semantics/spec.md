@@ -6,18 +6,18 @@ Defines the SCXML execution semantics of a single chart session twice, as a decl
 ## Requirements
 
 ### Requirement: Effect-Pure Session
-The core semantics SHALL describe one chart session and perform no effects. A step SHALL take a snapshot (configuration, history values, datamodel store, internal queue, running invocations, pending send identifiers known to the session) and one external event, and return the next snapshot and an ordered list of effects: `send`, `cancel`, `invoke`, `uninvoke` and `log`. Time, delivery and child sessions belong to the system layer.
+The core semantics SHALL describe one chart session and perform no effects. A step SHALL take a snapshot (`Fin n` configuration and history, datamodel store, internal queue, active invocations, known send ids, monotonic id counter, and top-level termination status with optional `donedata`) plus one external event, and return the next snapshot and ordered effects (`send`, `cancel`, `invoke` at macrostep end, `uninvoke`, `log`).
 
 #### Scenario: Delayed send is an effect
 - **WHEN** a transition executes `<send event="t" delay="5s" id="x"/>`
 - **THEN** the step returns a `send` effect with delay 5 seconds and identifier `x`, and the snapshot holds no timer
 
 ### Requirement: Relational Specification
-`Harel.Core.Spec` SHALL define inductive relations `Start`, `Microstep` and `Macrostep` over snapshots, parameterised by a `Variant`, that formalise the normative prose of W3C SCXML 1.0 (enabled transitions, conflict, the optimal transition set, exit and entry order, history, `done.state` events, internal queue before external) declaratively, not as a transcription of Appendix D.
+`Harel.Core.Spec` SHALL define inductive relations `Start`, `Microstep` and `Macrostep` over snapshots, parameterised by `Variant`, formalising W3C SCXML 1.0 prose: ordered candidate guard evaluation (threading the store and queueing `error.execution`), the declarative DAG-kernel optimal transition set over enabled transitions, exit/entry order, history, `done.state` events, top-level final termination, and internal queue priority.
 
 #### Scenario: Optimal set is declarative
 - **WHEN** the definition of the optimal enabled transition set is read
-- **THEN** it is stated as a property of the set (every member enabled, pairwise non-conflicting, no omitted enabled transition preempting a member under the variant's priority), not as an algorithm
+- **THEN** it is stated as a property of the set (every member enabled, pairwise non-conflicting, and every omitted enabled transition preempted by some member under the variant's priority), not as an algorithm
 
 ### Requirement: Variant
 `Harel.Core` SHALL define a `Variant`: a selection policy (a priority order on conflicting transitions) and one flag per recorded erratum, with laws (the priority is a strict total order). It SHALL provide `Variant.prose` (descendant-first, then document order) and `Variant.appendixD`. Structural theorems hold for every lawful variant unless stated otherwise.
@@ -37,7 +37,7 @@ Theorem: `Harel.Core.Variant.appendixD_lawful`
 - **THEN** both satisfy the variant laws and differ exactly in the flags listed in `Harel.Core.Errata`
 
 ### Requirement: Errata Are Checked Artefacts
-Each point where the W3C prose and Appendix D disagree SHALL be recorded in `Harel.Core.Errata` as a flag of `Variant`, a counterexample chart, and a theorem that `Variant.prose` and `Variant.appendixD` give different macrosteps on it. Where the prose is ambiguous, the reading SHALL be fixed by the IRP suite and the vertep differential, and the choice recorded beside the erratum.
+Each point where W3C prose and Appendix D disagree SHALL be a constructor of `Erratum` in `Harel.Core.Errata` with a counterexample chart, and the package SHALL prove that toggling that single erratum flag on `Variant.prose` yields a different macrostep. Ambiguous prose readings SHALL be fixed by the IRP suite and vertep differential and documented beside the erratum.
 
 Theorem: `Harel.Core.Errata.variants_differ`
 
@@ -46,7 +46,7 @@ Theorem: `Harel.Core.Errata.variants_differ`
 - **THEN** `Harel.Core.Errata.variants_differ` no longer covers every flag and the build fails
 
 ### Requirement: Executable Interpreter
-`Harel.Core.Interp` SHALL define executable `start`, `microstep` and `macrostep` following W3C Appendix D, parameterised by `Variant`, with `macrostep` taking fuel and possibly returning `outOfFuel`.
+`Harel.Core.Interp` SHALL define executable `start`, `microstep` and `macrostep` following W3C Appendix D, parameterised by `Variant`, with both `start` and `macrostep` taking microstep fuel and returning `outOfFuel` when initial or event-driven stabilization does not finish within that bound.
 
 #### Scenario: Out of fuel
 - **WHEN** a chart has an eventless transition cycle and `macrostep` runs with fuel 10
@@ -64,7 +64,7 @@ Theorem: `Harel.Core.Interp.macrostep_sound`
 - **THEN** `Macrostep v c s e s' effs` holds
 
 ### Requirement: Interpreter Completeness
-The package SHALL prove that a result the specification relates in `n` microsteps is returned by the interpreter with fuel of at least `n`.
+The package SHALL prove that any `Start` or `Macrostep` derivation taking `n` microsteps (and any `Microstep` derivation) is returned by the interpreter when supplied fuel of at least `n`.
 
 Theorem: `Harel.Core.Interp.start_complete`
 Theorem: `Harel.Core.Interp.microstep_complete`
@@ -75,7 +75,7 @@ Theorem: `Harel.Core.Interp.macrostep_complete`
 - **THEN** `macrostep fuel v c s e` returns `ok s' effs`
 
 ### Requirement: Determinism
-The package SHALL prove that the specification is deterministic: for a well-formed chart, equal snapshots, equal events and a deterministic datamodel, `Macrostep` relates to at most one next snapshot and effect list.
+The package SHALL prove that the specification is deterministic: for a well-formed chart, equal snapshots and equal external events, `Start` and `Macrostep` each relate to at most one next snapshot and effect list.
 
 Theorem: `Harel.Core.Spec.macrostep_deterministic`
 Theorem: `Harel.Core.Spec.start_deterministic`
@@ -114,20 +114,21 @@ Theorem: `Harel.Core.Interp.select_optimal`
 - **THEN** a selected transition preempts it under the variant's priority order
 
 ### Requirement: Enabled Events
-`Harel.Core` SHALL define `enabledEvents (p : PayloadPred) (s : Snapshot) : List EventName`. The default predicate is "for some payload". An exact form SHALL take one concrete payload. The package SHALL prove that a name is in `enabledEvents p s` exactly when some event with that name and a payload satisfying `p` makes the macrostep from `s` fire at least one transition.
+`Harel.Core` SHALL define `candidateEvents` (descriptor-matched active transitions for any `D`), `enabledEvents (payloads : List D.Val)` (for read-only guards), and `enabledEventsExact (payload : D.Val)`. The package SHALL prove `candidateEvents` over-approximates firing events and the exact forms characterize firing on stable snapshots.
 
+Theorem: `Harel.Core.Spec.candidateEvents_complete`
 Theorem: `Harel.Core.Spec.enabledEvents_iff`
 Theorem: `Harel.Core.Spec.enabledEventsExact_iff`
 
 #### Scenario: Payload-dependent guard
-- **WHEN** state `cart` has `<transition event="pay" cond="amount > 0">` and the payload predicate is "for some payload"
-- **THEN** `pay` is in the enabled events, and with the exact payload `{amount := 0}` it is not
+- **WHEN** state `cart` has `<transition event="pay" cond="amount > 0">` and the candidate payload list contains `{amount := 10}`
+- **THEN** `pay` is in `enabledEvents`, and with the exact payload `{amount := 0}` it is not in `enabledEventsExact`
 
 ### Requirement: No Undeclared Locations
-The package SHALL prove that no datamodel request produced by a step names a location or data item that the chart does not declare.
+The package SHALL prove that every `<data>` initialisation request a step issues names a `<data>` item declared by the chart (and under late binding, only on first entry to its owning state), while undeclared assignment locations in `<assign>` come from chart syntax and raise `error.execution` at run time.
 
 Theorem: `Harel.Core.Spec.requests_declared`
 
 #### Scenario: Assignment target
-- **WHEN** a step produces an assignment request
-- **THEN** its location is declared by a `<data>` of the chart or is a location expression written in the chart
+- **WHEN** a step issues a data-declaration request or executes an `<assign>`
+- **THEN** declared `<data>` requests only name chart `<data>` items, and an undeclared `<assign>` target comes from chart syntax and raises `error.execution`

@@ -6,7 +6,7 @@ Imports W3C SCXML documents into hareL4 charts and exports charts back to SCXML,
 ## Requirements
 
 ### Requirement: SCXML Import
-`Harel.Scxml` SHALL elaborate an `XmlTree` in the SCXML namespace into a `Chart` for a chosen datamodel, applying the defaults of W3C SCXML (initial state when `initial` is absent, transition type external, binding early, generated identifiers for states without `id`) and keeping document order. It SHALL report an error with the source offset for elements or attributes SCXML does not allow, and SHALL keep foreign-namespace attributes and elements as extensions.
+`Harel.Scxml` SHALL elaborate an `XmlTree` in the SCXML namespace into a `Chart D` via `[DmCodec D]`, applying W3C SCXML defaults (first child initial state when absent, external transition type, early binding, fresh collision-free `NCName` identifiers for anonymous states) in document order. It SHALL report errors with source offsets for disallowed SCXML elements or attributes and keep foreign-namespace nodes as extensions.
 
 #### Scenario: Default initial
 - **WHEN** a compound state has no `initial` attribute and no `<initial>` child
@@ -42,13 +42,14 @@ The `<scxml>` element SHALL carry the chart's variant as the attribute `harel:va
 - **THEN** the document conforms to the SCXML schema extended with the hareL4 namespace
 
 ### Requirement: SCXML Round Trip
-The package SHALL prove that importing an exported well-formed chart returns the chart, extensions and variant included, both from the `XmlTree` and from the text.
+The package SHALL prove that for any `D` with `[DmCodec D] [LawfulDmCodec D]`, exporting a `WFChart D` produces a `WFXml` tree and importing that exported tree or text returns the original chart, extensions and variant included.
 
+Theorem: `Harel.Scxml.print_wfXml`
 Theorem: `Harel.Scxml.elab_print`
 Theorem: `Harel.Scxml.parse_print`
 
 #### Scenario: Round trip
-- **WHEN** a `WFChart` `c` is exported to text and the text imported
+- **WHEN** a `WFChart` `c` over a lawful datamodel codec is exported to text and the text imported
 - **THEN** the importer returns `c`
 
 ### Requirement: Document Normalisation Tested
@@ -59,7 +60,7 @@ Importing a document, exporting it and importing again SHALL give the same chart
 - **THEN** both imports give equal charts
 
 ### Requirement: SCXML Files As Lean Definitions
-`Harel.Scxml` SHALL provide a term elaborator `scxml_file% "path"` that reads an SCXML file at compile time, runs the proven parser and importer, decides `WellFormed`, and produces a `WFChart` constant, reporting import and well-formedness errors at the file position.
+`Harel.Scxml` SHALL provide a term elaborator `scxml_file% "path"` that reads an SCXML file at compile time, synthesizes `[DmCodec D]` from the expected type `WFChart D`, runs the proven parser and importer, decides `WellFormed`, and produces a `WFChart D` constant, reporting import and well-formedness errors at the file position.
 
 #### Scenario: Chart from a file
 - **WHEN** a Lean file contains `def order : WFChart Null := scxml_file% "order.scxml"`

@@ -39,7 +39,7 @@ hareL4 makes the semantics itself an object of proof:
 - **An executable interpreter** that follows Appendix D, proven **sound and complete** against that specification.
 - **Structural theorems**: every reachable configuration is legal, the selected transitions are enabled, conflict-free and optimal, and a step is deterministic.
 - **Errata as checked artefacts**: each place where the prose and Appendix D differ is a named semantic switch with a counterexample chart and a theorem. You choose the variant your chart runs under, and it is part of the chart.
-- **A proven path from text to chart**: a total XML parser and SCXML importer, with `parse (print c) = c`.
+- **A proven path from text to chart**: a total XML parser (`WFXml`) and SCXML importer (`LawfulDmCodec`), with `parse (print c) = ok c`.
 - **Theorems about your chart**: a checker emits a certificate, and a verifier the Lean kernel runs turns it into a theorem with no axiom beyond the standard three.
 
 ## What it will look like
@@ -67,10 +67,10 @@ The rules every change keeps. Each comes from a recorded decision in [`tg.md/dec
 3. **The core is effect-pure.** One session, one step, effects returned as data; time, routing and child sessions live in a separate system layer.
 4. **Datamodels are parametric, pure and total.** Errors become `error.execution`; `In()` is answered by the core. Null, Native (typed) and Tape (recorded answers) ship.
 5. **Types are optional but sound.** Untyped charts run dynamically; declared data and event types come with a soundness theorem.
-6. **Divergence is explicit.** The interpreter takes fuel; termination certificates remove it for certified charts.
-7. **Well-formedness travels with the chart.** Public APIs take `WFChart`; foreign-namespace extensions are kept and ignored.
-8. **Text to chart is proven.** No `partial` in the XML or SCXML layers.
-9. **User properties come from certificates.** `native_decide` is opt-in and never in the core.
+6. **Divergence is explicit.** Interpreter `start` and `macrostep` take fuel; full-causal termination certificates remove it for certified charts.
+7. **Well-formedness travels with the chart.** Public APIs take `WFChart` (`NCName` ids, canonical `Fin n` state sets); foreign-namespace extensions are kept and ignored.
+8. **Text to chart is proven.** `WFXml` and `LawfulDmCodec` round-trip theorems; no `partial` in the XML or SCXML layers.
+9. **User properties come from certificates.** Fuel-carrying bucketed certificates verify in the kernel; `native_decide` is opt-in and never in the core.
 10. **Three axioms, no dependencies.** `propext`, `Quot.sound`, `Classical.choice`; Lean core and `Std` only; no `sorry`.
 11. **The spec is checked by the build.** Every "SHALL prove" requirement names its theorem; CI checks it exists and which axioms it uses.
 12. **Reference model first.** Clarity over speed; a faster interpreter comes later with a refinement theorem.
@@ -101,7 +101,7 @@ flowchart BT
 | Milestone | Delivers | Exit criterion |
 | --- | --- | --- |
 | **M0** Core | IR, `WellFormed`, relational spec, variants, interpreter | soundness, completeness, legality, selection, determinism proven |
-| **M1** XML and SCXML | proven XML subset, SCXML import/export, `scxml_file%` | `parse (print c) = c` proven |
+| **M1** XML and SCXML | proven XML subset, SCXML import/export, `scxml_file%` | `parse (print c) = ok c` proven |
 | **M2** Tape and differential | recorded-answer datamodel, `harel-oracle` | agreement with [vertep](https://github.com/Volland/vertep)'s Rust core on its trace corpus |
 | **M3** Native, system, IRP | expression language, timers, invoke, test runner | every applicable mandatory W3C IRP test passes in Lean |
 | **M4** Types | static types, typed event payloads | type soundness proven |
@@ -116,7 +116,7 @@ flowchart BT
 
 | Path | What is there |
 | --- | --- |
-| [`openspec/specs/`](openspec/specs) | 12 capabilities, 71 requirements, each "SHALL prove" naming its Lean theorem |
+| [`openspec/specs/`](openspec/specs) | 12 capabilities, 70 requirements, 46 named Lean theorems across every proof obligation |
 | [`tg.md/`](tg.md) | overview, decisions, constraints, glossary, capabilities and roadmap as a typed graph (`tg check`) |
 | [`site/`](site) | the static website, published to GitHub Pages |
 | `Harel/` | the Lean library (from M0) |

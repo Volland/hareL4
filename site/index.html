@@ -48,7 +48,7 @@
       <div class="card"><div class="ico">≡</div><h3>Specified declaratively</h3><p>The SCXML semantics as inductive relations, written from the W3C prose: optimal transition sets, entry and exit order, history, <code>done</code> events.</p></div>
       <div class="card"><div class="ico">✓</div><h3>Verified interpreter</h3><p>An executable interpreter that follows W3C Appendix D, proven sound and complete against the specification.</p></div>
       <div class="card"><div class="ico">⊢</div><h3>Structural theorems</h3><p>Every reachable configuration is legal; selected transitions are enabled, conflict-free and optimal; a step is deterministic.</p></div>
-      <div class="card"><div class="ico">⇄</div><h3>Proven SCXML round trip</h3><p>A total XML parser and SCXML importer with <code>parse (print c) = c</code>. Load an existing <code>.scxml</code> file as a Lean constant at compile time.</p></div>
+      <div class="card"><div class="ico">⇄</div><h3>Proven SCXML round trip</h3><p>A total XML parser and SCXML importer with <code>parse (print c) = ok c</code>. Load an existing <code>.scxml</code> file as a Lean constant at compile time.</p></div>
       <div class="card"><div class="ico">τ</div><h3>Optional, sound types</h3><p>Untyped charts run dynamically. Declare types for data and event payloads and get a soundness theorem: no type errors at run time.</p></div>
       <div class="card"><div class="ico">∎</div><h3>Theorems about your chart</h3><p>A checker emits a certificate; a verifier the Lean kernel runs turns it into a theorem, with no axiom beyond the standard three.</p></div>
     </div>
@@ -156,7 +156,7 @@
     <p class="sub">Seven milestones. Agreement with vertep's Rust core comes before native conformance, so mistakes in the core semantics surface early.</p>
     <div class="road">
       <div class="ms"><h3>M0 · Core</h3><p>IR, WellFormed, relational spec, variants, interpreter.</p><div class="exit">Exit: soundness, completeness, legality, selection, determinism proven.</div></div>
-      <div class="ms"><h3>M1 · XML and SCXML</h3><p>Proven XML subset, SCXML import and export, <code>scxml_file%</code>.</p><div class="exit">Exit: <code>parse (print c) = c</code> proven.</div></div>
+      <div class="ms"><h3>M1 · XML and SCXML</h3><p>Proven XML subset, SCXML import and export, <code>scxml_file%</code>.</p><div class="exit">Exit: <code>parse (print c) = ok c</code> proven.</div></div>
       <div class="ms"><h3>M2 · Tape and vertep differential</h3><p>Recorded-answer datamodel and <code>harel-oracle</code>.</p><div class="exit">Exit: agreement with vertep's trace corpus.</div></div>
       <div class="ms"><h3>M3 · Native, system and IRP</h3><p>Expression language, timers, invoke, test runner.</p><div class="exit">Exit: every applicable mandatory W3C IRP test passes in Lean.</div></div>
       <div class="ms"><h3>M4 · Types</h3><p>Static types and typed event payloads.</p><div class="exit">Exit: type soundness proven.</div></div>

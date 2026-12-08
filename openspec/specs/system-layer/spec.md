@@ -6,7 +6,7 @@ Composes core sessions into a closed system with a logical clock, an external ev
 ## Requirements
 
 ### Requirement: System State
-`Harel.System` SHALL define a system state made of a tree of sessions (each a core snapshot with its session id and invoke id), a logical clock in milliseconds, a timer queue of pending delayed sends, and one external queue per session. A system step SHALL take the next external input or the next due timer, run one core macrostep, and perform the effects it returns.
+`Harel.System` SHALL define a system state of session trees (each a core snapshot with unique session id and optional invoke id), a logical millisecond clock, a pending timer queue, and per-session external queues. It SHALL define both a relational `SystemStep` over `Harel.Core.Spec` (for system theorems) and a fuel-parameterised executable runner over `Harel.Core.Interp`.
 
 #### Scenario: Effects performed by the system
 - **WHEN** a core macrostep returns a `send` effect with no delay targeting `#_scxml_<sessionid>` of another session
@@ -37,18 +37,18 @@ Theorem: `Harel.System.cancelled_never_delivered`
 - **THEN** they are delivered in the order they were sent
 
 ### Requirement: SCXML Invoke
-`<invoke type="scxml">` SHALL start a child session from inline content or a chart resolved by a caller-supplied resolver, support `autoforward` and `<finalize>`, cancel the child when the invoking state exits, and deliver `done.invoke.<id>` when the child finishes. The package SHALL prove that the parent receives `done.invoke.<id>` at most once, and never after cancellation.
+`<invoke type="scxml">` SHALL start a child session instance (when active at macrostep end) from inline content or a resolver, support `autoforward` and `<finalize>`, cancel it on state exit, and deliver `done.invoke.<id>` on completion. The package SHALL prove each child session instance delivers `done.invoke.<id>` at most once and never after cancellation.
 
 Theorem: `Harel.System.doneInvoke_at_most_once`
 Theorem: `Harel.System.no_done_after_cancel`
 
 #### Scenario: Child finishes
-- **WHEN** an invoked child reaches its top-level final state
-- **THEN** the parent receives exactly one `done.invoke.<id>`, carrying the child's `donedata`
+- **WHEN** an invoked child session reaches its top-level final state
+- **THEN** the parent receives `done.invoke.<id>` at most once for that child session, carrying its `donedata`
 
 #### Scenario: Invoking state exited
-- **WHEN** the parent exits the state that holds the invoke before the child finishes
-- **THEN** the child is cancelled and the parent never receives `done.invoke.<id>`
+- **WHEN** the parent exits the state that holds the invoke before that child session finishes
+- **THEN** that child session is cancelled and never delivers `done.invoke.<id>`
 
 ### Requirement: Other Invoke Types
 An `<invoke>` of any type other than SCXML SHALL be passed to a caller-supplied external handler. With no handler, it SHALL place `error.execution` on the invoking session's internal queue.

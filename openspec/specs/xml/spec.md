@@ -27,10 +27,12 @@ The parser and printer SHALL be total Lean functions defined by structural or we
 - **THEN** none is `partial` or `unsafe`
 
 ### Requirement: XML Round Trip
-`Harel.Xml` SHALL define a printer whose output is in a normal form (attributes in a fixed order, namespace declarations on the root, characters escaped by a fixed rule) and SHALL prove that parsing printed output returns the tree.
+`Harel.Xml` SHALL define `WFXml : XmlTree → Prop` (valid `NCName`s, legal XML 1.0 characters, non-empty non-adjacent text nodes, unique expanded attribute names, valid namespace bindings) with a Boolean decider `wfXml`, and SHALL prove that `wfXml` decides `WFXml`, `parse` produces `WFXml` trees, and parsing the normal-form print of any `WFXml` tree returns that tree.
 
+Theorem: `Harel.Xml.wfXml_iff`
+Theorem: `Harel.Xml.parse_wf`
 Theorem: `Harel.Xml.parse_print`
 
 #### Scenario: Round trip
-- **WHEN** any `XmlTree` `t` is printed and the text parsed
+- **WHEN** any `WFXml` `XmlTree` `t` is printed and the text parsed
 - **THEN** the parser returns `t`

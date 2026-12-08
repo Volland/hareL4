@@ -6,7 +6,7 @@ Defines the datamodel interface the core semantics is generic over, and the Null
 ## Requirements
 
 ### Requirement: Datamodel Interface
-`Harel.Core` SHALL define a `Datamodel` structure that supplies an expression type, a location type, a value type, a store type, and pure, total operations to evaluate a condition, evaluate an expression, assign to a location, declare and initialise data items, bind `_event`, and iterate for `foreach`. Every operation SHALL return `Except DmError α` in a pure monad over the store, with no `IO`.
+`Harel.Core` SHALL define `Datamodel` supplying expression, location, value and store types plus pure, total `Store`-threading operations (`Store → ... → Except DmError (α × Store)`) for conditions, expressions, assignments, `<data>` initialisation, `_event` binding and `foreach` iteration, with a `ReadOnlyCond` law for pure-guard instances and a `DmCodec` / `LawfulDmCodec` text codec interface for SCXML serialization.
 
 #### Scenario: Pure evaluation
 - **WHEN** a condition is evaluated twice on equal stores and equal events
@@ -38,7 +38,7 @@ The `In(stateId)` predicate SHALL be evaluated by the core semantics against the
 - **THEN** it runs with no external input other than events
 
 ### Requirement: Tape Datamodel
-`Harel.Tape` SHALL provide a datamodel whose expressions are opaque strings and whose answers come from a tape of recorded answers, each naming the operation it answers. Evaluating an operation SHALL consume the next answer, and SHALL fail with a tape mismatch if the next answer is for a different operation.
+`Harel.Tape` SHALL provide a datamodel with string expressions (`LawfulDmCodec Tape`) whose answers come from a recorded tape naming each expected operation. Consuming a matching entry advances the tape in `Tape.Store`; a missing or mismatched entry latches a `TapeMismatch` fault in `Tape.Store` that `Harel.Tape` replay surfaces as an error so mismatches are never swallowed as SCXML `error.execution`.
 
 #### Scenario: Answers consumed in order
 - **WHEN** a step requests a condition, then an assignment, with a tape holding those two answers

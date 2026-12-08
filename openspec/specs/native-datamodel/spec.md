@@ -6,7 +6,7 @@ Defines hareL4's own datamodel: a small expression language with a total evaluat
 ## Requirements
 
 ### Requirement: Native Values And Expressions
-`Harel.Native` SHALL define a value type (null, Boolean, integer, string, list, record, optional) and an expression language over it (literals, data locations, record fields, list indexing, arithmetic, comparison, Boolean connectives, string concatenation, list construction and length, `_event` fields, the system variables `_sessionid`, `_name` and `_ioprocessors`, and `In()`), with a total evaluator returning `Except DmError Value`.
+`Harel.Native` SHALL define a 6-constructor value type (null representing absence, Boolean, integer, string, list and record), an expression language over it (literals, data locations, record fields, list indexing, arithmetic, comparison, Boolean connectives, string concatenation, list construction/length, `_event` fields, `_sessionid`, `_name`, `_ioprocessors`, and `In()`), a total evaluator returning `Except DmError Value`, and a `LawfulDmCodec Native` instance.
 
 #### Scenario: Run-time type error
 - **WHEN** an untyped chart evaluates `"a" + 1`
@@ -20,7 +20,7 @@ The Native datamodel SHALL be able to express every `conf:` attribute and elemen
 - **THEN** the vocabulary coverage test fails and names it
 
 ### Requirement: Static Type System
-`Harel.Native` SHALL define types (Boolean, integer, string, list, record, optional and the dynamic type), typing judgements for expressions, conditions and executable content, type declarations for `<data>` items, and a decidable checker. It SHALL prove that the checker decides the typing judgement.
+`Harel.Native` SHALL define static types (null, Boolean, integer, string, list, record, nullable `τ?` admitting `null` or `τ`, and the dynamic type), typing judgements for expressions, conditions and executable content, type declarations for `<data>` items, and a decidable checker. It SHALL prove that the checker decides the typing judgement.
 
 Theorem: `Harel.Native.Typing.check_iff`
 

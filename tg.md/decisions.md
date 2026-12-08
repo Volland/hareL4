@@ -3,10 +3,11 @@ type: Decision
 status: accepted
 date: 2026-12-08
 owner: Volodymyr Pavlyshyn
+specs: ["adr:0001"]
 ---
 # Decisions
 
-Architecture decisions for hareL4, a pure Lean 4 library of provable Harel statecharts with W3C SCXML semantics, taken in the design interview of 2026-12-08.
+Architecture decisions for hareL4, a pure Lean 4 library of provable Harel statecharts with W3C SCXML semantics, taken and hardened on 2026-12-08.
 
 ## hareL4 is the foundation of vertep-lean
 
@@ -45,7 +46,7 @@ The proven core implements W3C SCXML semantics only. The priority order that res
 
 <option id="scxml-only" outcome="chosen">
 
-SCXML only, with the selection policy factored into `Variant`.
+SCXML only, with the selection policy factored into `Variant` and optimal sets defined declaratively as the unique DAG kernel over enabled transitions.
 
 </option>
 
@@ -63,14 +64,14 @@ STATEMATE only: Harel's original, but it does not match vertep or the W3C confor
 
 ## Parametric pure datamodel with errors as events
 
-Charts are generic over a `Datamodel` whose operations are pure, total and return `Except`. A datamodel error becomes the `error.execution` event, and effects are returned as data, never performed.
+Charts are generic over a `Datamodel` whose operations are pure, total, thread `Store`, and return `Except DmError`. Runtime errors become `error.execution`, while `Tape` mismatches latch in `Tape.Store` outside `DmError`.
 
 - motivated_by:: [[constraints#W3C SCXML Recommendation]] {weight: primary, since: "2026-12-08", note: "SCXML 5.10 error events"}
 - part_of:: [[capabilities#Datamodel]]
 
 <option id="parametric-dm" outcome="chosen">
 
-`Chart D` over a `Datamodel` with the instances Null, Native (typed deep embedding) and Tape (opaque strings answered from a recorded tape, as in vertep). Structural theorems are proven once for every `D`.
+`Chart D` over a `Store`-threading `Datamodel` with `ReadOnlyCond` for pure-guard instances (`Null`, `Native`) and fault latching in `Tape.Store` so oracle mismatches are never swallowed as SCXML `error.execution`.
 
 </option>
 
@@ -88,7 +89,7 @@ Only hareL4's own expression language: ECMAScript and CEL charts from vertep cou
 
 ## Relational spec, verified interpreter and termination certificate
 
-Semantics is defined twice: as inductive relations, and as a fuel-bounded interpreter proven sound and complete against them. A decidable certificate proves termination for a class of charts.
+Semantics is defined as inductive relations (with ordered guard evaluation factored from DAG-kernel optimal sets) and as a fuel-bounded interpreter (`start` and `macrostep`) proven sound and complete, plus full-causal termination certificates.
 
 - motivated_by:: [[constraints#Macrosteps can diverge]] {weight: primary, since: "2026-12-08"}
 - part_of:: [[capabilities#Step semantics]]
@@ -102,15 +103,16 @@ Fuel only, as in vertep-lean: theorems would be about an algorithm, not a specif
 
 <option id="spec-interp-cert" outcome="chosen">
 
-A relational specification, a sound and complete interpreter, and a termination certificate (first for charts whose eventless and raise graph is acyclic) with a fuel-free `macrostepTotal`.
+A relational specification, a sound and complete fuel-taking interpreter (`start` and `macrostep`), and a full-internal-causal-graph certificate providing `startTotal` and `macrostepTotal` on arbitrary snapshots.
 
 </option>
 
 ## SCXML import and export with a proven round trip
 
-hareL4 imports SCXML documents and exports charts back to SCXML, and proves `parse (print c) = c` for well-formed charts. The opposite direction is a normalisation and is tested on corpora.
+hareL4 imports SCXML documents and exports charts back to SCXML, proving `parse (print c) = ok c` for well-formed charts (`NCName` ids, foreign-only `WFXml` extensions) over any `LawfulDmCodec`. Document normalisation is tested on corpora.
 
 - motivated_by:: [[constraints#W3C SCXML Recommendation]] {weight: primary, since: "2026-12-08"}
+- motivated_by:: [[constraints#XML 1.0 and Namespaces]] {weight: secondary}
 - part_of:: [[capabilities#SCXML format]]
 
 <option id="import-only" outcome="rejected">
@@ -121,13 +123,13 @@ Import only: charts verified in Lean could not be handed to vertep or other engi
 
 <option id="roundtrip" outcome="chosen">
 
-Import, export and the proven round trip, which also makes `scxml_file%` charts first-class Lean constants.
+Import, export and the proven round trip over `WFChart D` and `LawfulDmCodec D`, which also makes `scxml_file%` charts first-class Lean constants.
 
 </option>
 
 ## Proven XML subset parser
 
-The XML layer is a total parser and printer for the subset of XML 1.0 with namespaces that SCXML uses, with `parseXml (printXml t) = some t` proven in v1. DOCTYPE and custom entities are rejected.
+The XML layer is a total parser and printer for the SCXML subset of XML 1.0 with namespaces, defining decidable `WFXml` and proving `parseXml (printXml t) = ok t` for all `WFXml` trees. DOCTYPE and custom entities are rejected.
 
 - motivated_by:: [[constraints#No XML parser in Lean core]] {weight: primary, since: "2026-12-08"}
 - motivated_by:: [[constraints#Partial definitions are opaque to proofs]] {weight: primary}
@@ -136,7 +138,7 @@ The XML layer is a total parser and printer for the subset of XML 1.0 with names
 
 <option id="proven-xml" outcome="chosen">
 
-A proven XML subset parser, so the whole path from SCXML text to chart is proven.
+A proven XML subset parser with an explicit decidable `WFXml` normal-form domain (`wfXml_iff`, `parse_wf`, `parse_print`), so the path from SCXML text to chart is proven and mathematically sound.
 
 </option>
 
@@ -154,7 +156,7 @@ A third-party Lean XML package: none is known to be total and maintained, and it
 
 ## Effect-pure core with a separate system layer
 
-`Harel.Core` describes one session and returns effects. `Harel.System` adds the logical clock, timers, routing and `<invoke type="scxml">` child sessions on top.
+`Harel.Core` describes one session (including monotonic id generation and final `donedata`) and returns effects. `Harel.System` adds the logical clock, timers, routing and per-instance `<invoke type="scxml">` child sessions on top.
 
 - motivated_by:: [[decisions#hareL4 is the foundation of vertep-lean]] {weight: primary, since: "2026-12-08", note: "vertep's Rust step is effect-pure and its runtime owns timers"}
 - part_of:: [[capabilities#System layer]]
@@ -167,7 +169,7 @@ Effects only, with no system layer: the IRP tests that use delays and invoke cou
 
 <option id="core-plus-system" outcome="chosen">
 
-An effect-pure core plus a separate system layer, with theorems such as "a cancelled send is never delivered" stated there.
+An effect-pure core plus a separate system layer (relational `SystemStep` for theorems and fuel-bounded runner for execution), with cancel and per-child-session `done.invoke` theorems stated there.
 
 </option>
 
@@ -188,7 +190,7 @@ The Native language must express every `conf:` construct of the mandatory IRP te
 
 ## Dynamic Native datamodel with optional static types
 
-Native is dynamically typed at run time. Charts may declare types for data items and event payloads, and a decidable checker with a soundness theorem rules out type errors in well-typed charts.
+Native is dynamically typed at run time with 6 value constructors (`null` unifies runtime absence). Charts may declare static types (including `nullable τ`) for data and events, with a decidable checker and soundness theorem.
 
 - motivated_by:: [[decisions#Parametric pure datamodel with errors as events]] {weight: primary, since: "2026-12-08"}
 - part_of:: [[capabilities#Native datamodel]]
@@ -201,7 +203,7 @@ Dynamic only: no type theorems, and vertep's `TypedStepSoundness` hook stays unf
 
 <option id="optional-static" outcome="chosen">
 
-Dynamic semantics, an optional static system with typed event payloads, and soundness, so untyped imported charts still run.
+Dynamic 6-constructor `Value` semantics (`null` as sole absence representation), an optional static type system (`nullable τ`, typed event payloads), and soundness, cutting evaluator/soundness case splits while running untyped charts.
 
 </option>
 
@@ -213,14 +215,14 @@ Intrinsically typed `Expr Γ τ`: SCXML import would have to type-check before p
 
 ## Certificate-based property checking
 
-Users prove properties of their own charts with a checker that runs compiled and emits a certificate (inductive invariant or witness) that a kernel-checked verifier turns into a theorem.
+Users prove chart properties with a compiled checker emitting fuel-carrying bucketed certificates (invariants or witnesses) that a kernel-checked `decide` verifier turns into a theorem without importing `Harel.Termination`.
 
 - motivated_by:: [[constraints#Native decide adds an axiom]] {weight: primary, since: "2026-12-08"}
 - part_of:: [[capabilities#Property checking]]
 
 <option id="certificates" outcome="chosen">
 
-Certificates checked by `decide`, keeping the three allowed axioms and scaling beyond raw kernel evaluation.
+Fuel-carrying bucketed certificates checked by `decide`, keeping the three allowed axioms, supporting data-bounded loops, and scaling past quadratic list scans in the Lean kernel.
 
 </option>
 
@@ -277,16 +279,24 @@ Lake builds only what is imported, so separate packages would buy little.
 Milestones run M0 core, M1 XML and SCXML, M2 Tape and vertep differential, M3 Native, system and IRP, M4 types, M5 termination and checking, M6 DSL and vertep rebase.
 
 - motivated_by:: [[decisions#Conformance by native IRP and vertep differential]] {weight: primary, since: "2026-12-08"}
+- part_of:: [[capabilities#Conformance]]
 
 vertep's Rust core already passes the IRP suite, so comparing against it in M2 catches mistakes in the M0 semantics before the Native datamodel and system layer exist.
 
 ## Extensions preserved and enabled events specified
 
-IR nodes keep foreign-namespace attributes and elements, which the semantics ignores, and `enabledEvents` is specified relative to a payload predicate, defaulting to "for some payload".
+IR nodes keep foreign-namespace attributes and elements (ignored by core semantics), and computable enabled-event queries split into descriptor `candidateEvents`, finite-list `enabledEvents`, and single-payload `enabledEventsExact`.
 
 - motivated_by:: [[decisions#hareL4 is the foundation of vertep-lean]] {weight: primary, since: "2026-12-08", note: "vt:decide and decider safety"}
+- motivated_by:: [[constraints#Existential guard satisfiability is undecidable]] {weight: primary, since: "2026-12-08"}
 - part_of:: [[capabilities#Chart model]]
 - part_of:: [[capabilities#Step semantics]]
+
+<option id="computable-three-tier" outcome="chosen">
+
+Three computable queries (`candidateEvents` for any `D`, `enabledEvents` over finite candidate payload lists, and `enabledEventsExact` for one payload), avoiding undecidable unconstrained existential guard solving.
+
+</option>
 
 <option id="choice-points" outcome="rejected">
 
@@ -311,7 +321,7 @@ Where prose and Appendix D disagree, the prose is followed by default.
 
 ## Errata are variants and part of chart identity
 
-Each prose and Appendix D disagreement is a `Variant` flag with a counterexample chart and a theorem. `Variant.prose` is the default, vertep uses `Variant.appendixD`, and `harel:variant` is part of the chart.
+Each prose and Appendix D disagreement is an `Erratum` constructor with a counterexample chart and a single-flag toggle theorem. `Variant.prose` is default, vertep uses `Variant.appendixD`, and `harel:variant` travels with the chart.
 
 - motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-08"}
 - motivated_by:: [[decisions#The specification formalises the prose]] {weight: primary}
@@ -328,7 +338,7 @@ A document without `harel:variant` imports as `prose`, so vertep must write `app
 
 ## Reference model before runtime
 
-hareL4 v1 is a reference model: `List` data, clarity over speed. A faster `Array` and bitset interpreter comes later with a refinement theorem, first to speed up the property checker.
+hareL4 v1 is a reference model: simple `Std` data, clarity over speed. A faster `Array` and bitset interpreter comes later with a refinement theorem, first to speed up the property checker.
 
 - part_of:: [[capabilities#Step semantics]]
 
@@ -336,9 +346,80 @@ Production execution stays with vertep's Rust core.
 
 ## Theorem-bound OpenSpec requirements
 
-Requirements live in OpenSpec and decisions in tg.md, as in vertep. Every "SHALL prove" requirement names its Lean theorem, and CI fails if a theorem is missing or uses an axiom beyond the three allowed.
+Requirements live in OpenSpec and decisions in tg.md, as in vertep. Every proof-obligating requirement names its Lean theorem, and CI fails if a theorem is missing or uses an axiom beyond the three allowed.
 
 - motivated_by:: [[constraints#Native decide adds an axiom]] {weight: secondary, since: "2026-12-08"}
 - part_of:: [[capabilities#Verification hygiene]]
 
 This replaces ADR 0001 (MADR records in `docs/adr/`), which is marked superseded. The format is a line `Theorem: ` followed by the fully qualified name in backticks; `openspec/config.yaml` carries the rule for every new spec.
+
+## Canonical Fin n state sets and bucketed certificates
+
+`Snapshot` represents active and history state sets in canonical `Fin n` order so set equality is propositional `=`, and `Harel.Check` indexes invariant snapshots into canonical buckets for sublinear kernel `decide` lookup.
+
+- motivated_by:: [[constraints#vertep-lean builds without Mathlib]] {weight: primary, since: "2026-12-08", note: "No Mathlib Finset"}
+- motivated_by:: [[constraints#Native decide adds an axiom]] {weight: primary, since: "2026-12-08", note: "Kernel WHNF reduction budget"}
+- amends:: [[decisions#WFChart subtype and three authoring surfaces]] {since: "2026-12-08", note: "Extends Fin n compilation to Snapshot state sets"}
+- amends:: [[decisions#Certificate-based property checking]] {since: "2026-12-08", note: "Bucketed invariant lookup"}
+- part_of:: [[capabilities#Chart model]]
+- part_of:: [[capabilities#Property checking]]
+
+<option id="canonical-fin-buckets" outcome="chosen">
+
+Canonical sorted `Fin n` lists (or bitsets) for configurations plus bucketed certificate lookup (`lookup s = true → s ∈ allSnapshots`), giving extensional `=` without `Quot` and avoiding `O(|I|^2)` kernel scans.
+
+</option>
+
+<option id="unsorted-string-lists" outcome="rejected">
+
+Unsorted `List StateId` in `Snapshot` and flat `List Snapshot` in certificates: forces `List.Perm` setoids across determinism proofs and times out Lean's kernel reducer past ~150 states.
+
+</option>
+
+<consequence kind="good">
+
+`s₁ = s₂` in `macrostep_deterministic` and certificate lookup in `Harel.Check` use plain equality `=` and `Fin n` arithmetic with zero Mathlib dependencies.
+
+</consequence>
+
+## Datamodel text codec in Core
+
+`Harel.Core` defines `DmCodec D` and `LawfulDmCodec D` for serializing and parsing datamodel expressions, locations and type annotations, implemented by `Null` (`Core`), `Tape` (`Tape`) and `Native` (`Native`).
+
+- motivated_by:: [[decisions#One package with layered libraries]] {weight: primary, since: "2026-12-08"}
+- amends:: [[decisions#SCXML import and export with a proven round trip]] {since: "2026-12-08", note: "Supplies expression codec laws for generic WFChart D round trip"}
+- part_of:: [[capabilities#Datamodel]]
+- part_of:: [[capabilities#SCXML format]]
+
+<option id="dmcodec-in-core" outcome="chosen">
+
+Put `DmCodec` in `Harel.Core` so `Harel.Scxml` proves `parse_print` and elaborates `scxml_file%` polymorphically over `WFChart D` without importing `Harel.Native` or `Harel.Tape`.
+
+</option>
+
+<option id="scxml-imports-native" outcome="rejected">
+
+Have `Harel.Scxml` import `Harel.Native` and `Harel.Tape`: couples the format layer to every datamodel and breaks the foundation layering DAG.
+
+</option>
+
+## Certificate fuel decouples checking from syntactic termination
+
+Property certificates in `Harel.Check` carry their own microstep `fuel` bound and discharge closure plus termination via `Interp.macrostep_sound` and `Spec.macrostep_deterministic`, with no import of `Harel.Termination`.
+
+- motivated_by:: [[constraints#Macrosteps can diverge]] {weight: primary, since: "2026-12-08"}
+- motivated_by:: [[decisions#One package with layered libraries]] {weight: secondary, since: "2026-12-08"}
+- amends:: [[decisions#Certificate-based property checking]] {since: "2026-12-08", note: "Replaces TermCert prerequisite with certificate-carried fuel"}
+- part_of:: [[capabilities#Property checking]]
+
+<option id="cert-carried-fuel" outcome="chosen">
+
+Carry `fuel : Nat` in `InvCert` and `WitnessCert`: when `Interp.macrostep fuel` returns `ok s'` for every `(s, e)`, soundness and determinism prove `s'` is the unique `Macrostep` successor, even on data-bounded eventless loops.
+
+</option>
+
+<option id="require-termcert" outcome="rejected">
+
+Require `Harel.Termination.TermCert` in `Harel.Check`: breaks the `Check -> {Core, Native}` layering rule and rejects finite-state charts that loop on a bounded counter.
+
+</option>

@@ -8,7 +8,7 @@ Terms with one exact meaning in hareL4.
 
 ## Snapshot
 
-The complete state of one session between macrosteps: configuration, history values, datamodel store, internal queue, running invocations and known send identifiers.
+The state of one session between macrosteps: canonical `Fin n` configuration and history, datamodel store, internal queue, active invocations, known send ids, monotonic id counter, and termination/`donedata` status.
 
 - defines:: [[capabilities#Step semantics]] {note: "OpenSpec step-semantics: Effect-Pure Session"}
 
@@ -20,32 +20,32 @@ A set of active states that contains the root, has one active child per active c
 
 ## Microstep and macrostep
 
-A microstep takes one optimal transition set; a macrostep runs microsteps on eventless transitions and internal events until stable, after one external event.
+A microstep takes one optimal transition set; a startup or event macrostep runs microsteps on eventless transitions and internal events until stable or top-level final.
 
 - defines:: [[capabilities#Step semantics]] {note: "OpenSpec step-semantics: Relational Specification"}
 
 ## Optimal transition set
 
-The set of enabled transitions in which no two conflict and no omitted enabled transition preempts a member under the variant's priority order.
+The unique DAG kernel of enabled transitions: pairwise conflict-free, with every omitted enabled transition preempted by some selected member under the variant's priority order.
 
 - defines:: [[capabilities#Step semantics]] {note: "OpenSpec step-semantics: Transition Selection"}
 
 ## Variant
 
-A selection policy plus one flag per erratum, under which a chart runs; `prose` follows the W3C prose and `appendixD` follows W3C Appendix D.
+A selection policy plus one flag per `Erratum` constructor, under which a chart runs; `prose` follows the W3C prose and `appendixD` follows W3C Appendix D.
 
 - defines:: [[capabilities#Step semantics]] {note: "OpenSpec step-semantics: Variant"}
 - defines:: [[capabilities#SCXML format]] {note: "OpenSpec scxml-format: Variant Attribute"}
 
 ## Erratum
 
-A point where the W3C prose and Appendix D give different behaviour, recorded as a variant flag, a counterexample chart and a theorem that the variants differ on it.
+A point where W3C prose and Appendix D differ, recorded as an `Erratum` constructor, a counterexample chart, and a theorem that toggling that single flag on `prose` changes the macrostep.
 
 - defines:: [[capabilities#Step semantics]] {note: "OpenSpec step-semantics: Errata Are Checked Artefacts"}
 
 ## Datamodel
 
-The pure, total interface that evaluates a chart's conditions, expressions and assignments; Null, Tape and Native are its instances.
+The pure, total `Store`-threading interface that evaluates a chart's conditions, expressions and assignments, paired with `DmCodec` for SCXML serialization; Null, Tape and Native are its instances.
 
 - defines:: [[capabilities#Datamodel]] {note: "OpenSpec datamodel: Datamodel Interface"}
 
@@ -57,30 +57,30 @@ An action a step asks its environment to perform (`send`, `cancel`, `invoke`, `u
 
 ## WFChart
 
-A chart together with a proof that it is well formed, compiled to tables indexed by `Fin n`; the type every public semantic API takes.
+A chart with a `WellFormed` proof (including `NCName` ids and foreign-only `WFXml` extensions), compiled to `Fin n` tables and canonical `Fin n` state sets; the type every public semantic API takes.
 
 - defines:: [[capabilities#Chart model]] {note: "OpenSpec chart-model: WFChart With Compiled Tables"}
 
 ## Enabled events
 
-The event names that would fire at least one transition from a snapshot, for some payload satisfying a payload predicate.
+Three computable queries on a snapshot: `candidateEvents` (descriptor over-approximation for any `D`), `enabledEvents` (exact over a finite payload list), and `enabledEventsExact` (for one concrete payload).
 
 - defines:: [[capabilities#Step semantics]] {note: "OpenSpec step-semantics: Enabled Events"}
 
 ## Termination certificate
 
-Evidence that every macrostep of a chart ends within a bound, produced by a decidable check of its eventless and raise graph.
+Evidence from an acyclic full internal causal graph (with no `<foreach>` internal-event producers) yielding a microstep bound linear in `internalQueue.length` for `startTotal` and `macrostepTotal`.
 
 - defines:: [[capabilities#Termination]] {note: "OpenSpec termination: Termination Certificate"}
 
 ## Property certificate
 
-An inductive invariant or a witness trace that a kernel-checked verifier turns into a theorem about a chart.
+A fuel-carrying bucketed inductive invariant or finite witness trace that a kernel-checked verifier turns into a theorem about a chart without depending on `Harel.Termination`.
 
 - defines:: [[capabilities#Property checking]] {note: "OpenSpec property-checking: Certificates"}
 
 ## Theorem-bound requirement
 
-An OpenSpec requirement that says "SHALL prove" and names, on a `Theorem:` line, each Lean theorem that discharges it.
+An OpenSpec requirement carrying a formal proof obligation and naming, on `Theorem:` lines, every Lean theorem that discharges it.
 
 - defines:: [[capabilities#Verification hygiene]] {note: "OpenSpec verification-hygiene: Theorem-Bound Requirements"}

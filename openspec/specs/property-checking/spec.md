@@ -13,18 +13,18 @@ Lets a user establish properties of their own chart as Lean theorems, by running
 - **THEN** it is a `Prop` about the chart's reachable snapshots
 
 ### Requirement: Finite Charts
-The checker SHALL accept a chart whose reachable state space is finite: a Null-datamodel chart, or a Native-datamodel chart whose data items all have finite types (Booleans, enumerations, bounded integers, and records and fixed-length lists of these), with a termination certificate. Otherwise it SHALL refuse and say which data item or event is unbounded.
+The checker SHALL accept a chart whose reachable state space is finite and whose macrosteps stabilize within finite fuel: a Null-datamodel chart, or a Native-datamodel chart whose data items all have finite types (Booleans, enumerations, bounded integers, nullable finite types, and records or fixed-length lists of these), including charts with data-bounded loops. Otherwise it SHALL refuse and name the unbounded item or diverging trace.
 
 #### Scenario: Unbounded integer refused
 - **WHEN** a chart has a data item of type `Int` without bounds
 - **THEN** the checker refuses and names the data item
 
 ### Requirement: Certificates
-For `always p` the checker SHALL emit an inductive invariant: a finite set of snapshots containing every start snapshot, closed under macrosteps on the declared events, and inside `p`. For `reachable p` it SHALL emit a witness: a sequence of declared events and the snapshots they lead to. For `unreachable p` and `deadlockFree` and `neverDropped e S` it SHALL emit an inductive invariant that implies the property.
+Each certificate SHALL carry a microstep `fuel` bound (discharging termination and exact `Macrostep` closure together via `macrostep_sound` and `macrostep_deterministic`, with no dependency on `Harel.Termination`). For `always p`, `unreachable p`, `deadlockFree` and `neverDropped e S`, the checker SHALL emit an inductive invariant indexed into canonical `Fin n` buckets for sublinear kernel lookup; for `reachable p`, it SHALL emit a finite witness trace.
 
 #### Scenario: Witness for reachability
 - **WHEN** the checker proves `reachable (inState "review")`
-- **THEN** its certificate is the event sequence `start`, `pay`, `authorized` and the snapshots after each
+- **THEN** its certificate holds the fuel bound, the event sequence `start`, `pay`, `authorized` and the snapshots after each
 
 ### Requirement: Kernel-Checked Certificate Verifiers
 `Harel.Check` SHALL provide certificate verifiers as Boolean functions that the kernel evaluates with `decide`, and SHALL prove that a verifier that accepts a certificate implies the property. A successful check SHALL produce a Lean theorem whose axioms are among `propext`, `Quot.sound` and `Classical.choice`.

@@ -6,23 +6,24 @@ Gives a decidable, proven sufficient condition under which every macrostep of a 
 ## Requirements
 
 ### Requirement: Termination Certificate
-`Harel.Termination` SHALL define a decidable check `certify : WFChart D → Option TermCert` over the chart's eventless-transition and `<raise>` graph, and SHALL prove that a certificate gives a bound on the number of microsteps of every macrostep from every reachable snapshot. The first version SHALL at least certify charts whose graph of eventless transitions and raised internal events is acyclic.
+`Harel.Termination` SHALL define `certify : WFChart D → Option TermCert` over the full internal causal graph (eventless transitions, `<raise>`, undelayed `<send target="#_internal">`, `done.state.*`, and `error.*` or wildcard handlers), rejecting internal-event producers inside `<foreach>`. It SHALL prove that a certificate yields a microstep bound linear in `s.internalQueue.length` for `start` and `macrostep` on any snapshot.
 
 Theorem: `Harel.Termination.certify_sound`
 
 #### Scenario: Acyclic chart certified
-- **WHEN** the graph whose edges are eventless transitions and edges from a `<raise>` to the transitions that handle the raised event has no cycle
+- **WHEN** a chart has no internal-event producer inside `<foreach>` and its full internal causal graph has no cycle
 - **THEN** `certify` returns a certificate
 
 #### Scenario: Bound used
-- **WHEN** a chart has a certificate with bound `b`
-- **THEN** `macrostep b` never returns `outOfFuel` from a reachable snapshot
+- **WHEN** a chart has a certificate `cert`
+- **THEN** `macrostep (cert.bound s)` never returns `outOfFuel` from any snapshot `s`
 
 ### Requirement: Total Macrostep For Certified Charts
-`Harel.Termination` SHALL provide `macrostepTotal` for certified charts, with no fuel argument and no `outOfFuel` result, and SHALL prove it equal to the interpreter's `macrostep` at the certificate's bound.
+`Harel.Termination` SHALL provide fuel-free `startTotal` and `macrostepTotal` for certified charts on arbitrary `Snapshot D` values (without requiring a reachability proof from callers), and SHALL prove them equal to the interpreter's `start` and `macrostep` at the certificate's bound.
 
+Theorem: `Harel.Termination.startTotal_eq`
 Theorem: `Harel.Termination.macrostepTotal_eq`
 
 #### Scenario: No fuel for the caller
 - **WHEN** a caller has a `TermCert` for a chart
-- **THEN** it steps the chart with `macrostepTotal` and receives a snapshot and effects
+- **THEN** it starts and steps the chart with `startTotal` and `macrostepTotal` and receives a snapshot and effects
