@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An order: placed, then paid or cancelled. -->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="null" initial="placed">
+  <state id="placed">
+    <transition event="pay" target="paid"/>
+    <transition event="cancel" target="cancelled"/>
+  </state>
+  <final id="paid"/>
+  <final id="cancelled"/>
+</scxml>

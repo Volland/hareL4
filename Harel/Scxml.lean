@@ -1,6 +1,13 @@
+import Harel.Scxml.Basic
+import Harel.Scxml.Export
+import Harel.Scxml.Import
+import Harel.Scxml.Parse
+import Harel.Scxml.RoundTrip
+import Harel.Scxml.File
+
 /-!
 # Harel.Scxml
 
-Root module of the `Harel.Scxml` library. Its contents arrive with the milestone that delivers it
-(see `tg.md/roadmap.md`).
+SCXML import and export over a datamodel codec, the `harel:variant` attribute, and the proven
+round trip.
 -/

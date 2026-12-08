@@ -540,3 +540,50 @@ Well-founded recursion on the remaining input: the kernel does not unfold it, so
 </option>
 
 The round-trip proof inducts on the fuel of `element` and `content` together and shows that the fuel a printed tree needs never exceeds its printed length.
+
+## Round trip holds for exportable charts
+
+The SCXML round trip is proven for charts satisfying `Harel.Scxml.Exportable`, not for every well-formed chart. Export cannot write every IR value in a form that import reads back the same way.
+
+- motivated_by:: [[constraints#XML 1.0 and Namespaces]] {weight: primary, since: "2026-12-08"}
+- motivated_by:: [[decisions#Proven XML subset parser]] {weight: secondary}
+- part_of:: [[capabilities#SCXML format]]
+
+<option id="normalise-on-export" outcome="rejected">
+
+Make export escape or normalise every string, so the round trip holds for every chart. Import would then have to undo the normalisation, and the result would no longer be plain W3C SCXML.
+
+</option>
+
+`Exportable` asks for the following:
+
+- strings and printed expressions are XML text;
+- event and target lists are white-space-free tokens;
+- extensions are in canonical order;
+- every `<if>` has a clause;
+- no history state has an `initial` attribute;
+- the variant is `prose` or `appendixD`.
+
+## Import fuel is the element count
+
+`elab` recurses with fuel equal to the tree's element count plus one, and the proofs induct on that fuel, bounded by `count`.
+
+- motivated_by:: [[constraints#Partial definitions are opaque to proofs]] {weight: primary, since: "2026-12-08"}
+- part_of:: [[capabilities#SCXML format]]
+
+Fuel keeps import total and kernel-reducible, so `decide` can run the importer on concrete files.
+
+## scxml_file% reflects the imported chart
+
+`scxml_file%` evaluates the proven parser at compile time, then reflects the chart into a term through `ReflectDm`. The term's `WellFormed` proof is checked by `decide`, so the kernel never trusts the evaluator.
+
+- motivated_by:: [[constraints#Native decide adds an axiom]] {weight: primary, since: "2026-12-08"}
+- part_of:: [[capabilities#SCXML format]]
+
+<option id="native-decide-wf" outcome="rejected">
+
+Prove the loaded chart well-formed with `native_decide`. That would add the compiler axiom.
+
+</option>
+
+The evaluator (`evalLoad`) is the only `opaque` and `unsafe` code in `Harel.Scxml`. The tests scan for any other.

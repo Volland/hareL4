@@ -31,7 +31,7 @@ The `In(stateId)` predicate SHALL be evaluated by the core semantics against the
 - **THEN** the core answers it and no tape entry is consumed
 
 ### Requirement: Null Datamodel
-`Harel.Core` SHALL provide the SCXML `null` datamodel, whose only condition is `In()` and which has no store, so a chart over it runs with no oracle.
+`Harel.Core` SHALL provide the SCXML `null` datamodel, whose only condition is `In()` and which has no store, so a chart over it runs with no oracle. Its codec writes conditions as `In('id')` and is lawful (`LawfulDmCodec Null`).
 
 #### Scenario: Null chart runs natively
 - **WHEN** a chart with `datamodel="null"` is stepped

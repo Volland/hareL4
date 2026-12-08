@@ -3,3 +3,4 @@ verification-hygiene
 chart-model
 step-semantics
 xml
+scxml-format

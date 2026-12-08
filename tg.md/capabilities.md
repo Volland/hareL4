@@ -47,6 +47,8 @@ Delivered by change `m1-xml`: `Harel.Xml.Basic`, `Print`, `Parse` and `RoundTrip
 
 SCXML import and export over `[DmCodec D]`, the `harel:variant` attribute, the proven `LawfulDmCodec` round trip and `scxml_file%`. Library `Harel.Scxml`, milestone [[roadmap#M1 XML and SCXML]]. OpenSpec: `scxml-format`.
 
+Delivered by change `m1-scxml-format`: `Harel.Scxml.Basic`, `Export`, `Import`, `Parse`, `RoundTrip` and `File`. The design is in [[decisions#Round trip holds for exportable charts]], [[decisions#Import fuel is the element count]] and [[decisions#scxml_file% reflects the imported chart]]. Tape and Native import arrive with M2 and M3.
+
 ## Property checking
 
 The property language, finite-state checker (including data-bounded loops) and kernel-checked verifiers over fuel-carrying bucketed certificates. Library `Harel.Check`, milestone [[roadmap#M5 Termination and checking]]. OpenSpec: `property-checking`.

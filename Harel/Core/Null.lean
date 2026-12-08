@@ -45,15 +45,33 @@ theorem Null.readOnlyCond : Null.ReadOnlyCond := by
   intro s ctx e b s' h
   cases e; simp only [Null, Except.ok.injEq] at h; cases h; rfl
 
+/-- Read `In('id')` from the characters after `In('`. -/
+def parseInState (t : String) : List Char → Except String NullExpr
+  | 'I' :: 'n' :: '(' :: '\'' :: rest =>
+    if 2 ≤ rest.length ∧ rest.drop (rest.length - 2) = ['\'', ')'] then
+      .ok (.inState (String.ofList (rest.take (rest.length - 2))))
+    else .error s!"not a null-datamodel condition: {t}"
+  | _ => .error s!"not a null-datamodel condition: {t}"
+
 /-- The Null codec: `In('id')`. -/
 instance : DmCodec Null where
   name := "null"
   printExpr e := match e with | .inState id => "In('" ++ id ++ "')"
-  parseExpr t :=
-    if t.startsWith "In('" && t.endsWith "')" then
-      .ok (NullExpr.inState ((t.drop 4).dropEnd 2).toString)
-    else .error s!"not a null-datamodel condition: {t}"
+  parseExpr t := parseInState t t.toList
   printLoc l := nomatch l
   parseLoc t := .error s!"the null datamodel has no locations: {t}"
+
+/-- The Null codec reads back what it prints. -/
+instance : LawfulDmCodec Null where
+  parse_printExpr e := by
+    cases e with
+    | inState id =>
+      show parseInState _ ("In('" ++ id ++ "')").toList = _
+      have h : ("In('" ++ id ++ "')").toList = 'I' :: 'n' :: '(' :: '\'' :: (id.toList ++ ['\'', ')']) := by
+        simp [String.toList_append]
+      rw [h]
+      simp [parseInState, List.drop_left', List.take_left']
+      rfl
+  parse_printLoc l := nomatch l
 
 end Harel.Core
