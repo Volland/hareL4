@@ -1,0 +1,59 @@
+import Lake
+
+open Lake DSL
+
+/-- hareL4: Harel statecharts with W3C SCXML semantics, a verified interpreter and a proven
+SCXML round trip. Lean core and `Std` only. -/
+-- @tg: implements:: [[openspec:verification-hygiene#Licence]]
+-- @tg: implements:: [[openspec:verification-hygiene#Dependency Policy]]
+package hareL4 where
+  version := v!"0.1.0"
+  description := "Harel statecharts you can prove things about."
+  license := "MIT OR Apache-2.0"
+  leanOptions := #[⟨`autoImplicit, false⟩]
+
+/-- Options every library builds with: warnings (including `sorry`) are errors. -/
+-- @tg: implements:: [[openspec:verification-hygiene#Warnings Are Errors]]
+def harelOptions : Array LeanOption :=
+  #[⟨`autoImplicit, false⟩, ⟨`relaxedAutoImplicit, false⟩, ⟨`warningAsError, true⟩]
+
+-- @tg: implements:: [[openspec:verification-hygiene#Layered Libraries]]
+@[default_target] lean_lib «Harel.Core» where
+  roots := #[`Harel.Core]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.Termination» where
+  roots := #[`Harel.Termination]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.Native» where
+  roots := #[`Harel.Native]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.Tape» where
+  roots := #[`Harel.Tape]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.System» where
+  roots := #[`Harel.System]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.Xml» where
+  roots := #[`Harel.Xml]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.Scxml» where
+  roots := #[`Harel.Scxml]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.Check» where
+  roots := #[`Harel.Check]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.Dsl» where
+  roots := #[`Harel.Dsl]
+  leanOptions := harelOptions
+
+@[default_target] lean_lib «Harel.Conformance» where
+  roots := #[`Harel.Conformance]
+  leanOptions := harelOptions

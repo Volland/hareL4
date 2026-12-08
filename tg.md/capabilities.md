@@ -53,4 +53,4 @@ The native IRP run with its manifest, the `harel-oracle` differential tool and t
 
 ## Verification hygiene
 
-Theorem-bound requirements, axiom and sorry checks, dependency and toolchain policy, layering and licence. All libraries, from [[roadmap#M0 Core]]. OpenSpec: `verification-hygiene`.
+Theorem-bound requirements, axiom and sorry checks, dependency and toolchain policy, layering and licence. All libraries, from [[roadmap#M0 Core]]. OpenSpec: `verification-hygiene`. Delivered: `lakefile.lean` and the checks in `scripts/` run by CI.

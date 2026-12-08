@@ -1,0 +1,29 @@
+# Builds hareL4 and runs the verification-hygiene checks (openspec/specs/verification-hygiene).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Policy (toolchain, dependencies, targets, licence, sorry)
+        run: scripts/check_policy.sh
+      - name: Layering
+        run: python3 scripts/check_layering.py
+      - name: Build (warnings are errors)
+        run: lake build
+      - name: Tests
+        run: scripts/run_tests.sh
+      - name: Theorems and axioms
+        run: python3 scripts/check_theorems.py
+      - name: Check self-test
+        run: scripts/test_checks.sh

@@ -4,7 +4,9 @@ status: proposed
 ---
 # Roadmap
 
-hareL4 is delivered in seven milestones, each an OpenSpec change named after it; the vertep differential (M2) comes before native conformance (M3).
+hareL4 is delivered in seven milestones, each split into one OpenSpec change per capability; the vertep differential (M2) comes before native conformance (M3).
+
+A milestone's changes are named `<milestone>-<capability>`, such as `m0-verification-hygiene` and `m0-chart-model`. Each is archived, committed and pushed when its capability is done, and adds the capability to `scripts/delivered-capabilities.txt` so CI binds its theorems.
 
 ```mermaid
 flowchart LR
@@ -21,7 +23,7 @@ flowchart LR
 
 Chart IR, `WellFormed` with its proven decider, `WFChart`, the datamodel interface with Null, the relational specification, variants, the interpreter and its structural theorems.
 
-Exit: interpreter soundness and completeness, legal configurations, selection, determinism and enabled events are proven, and CI runs the theorem and axiom checks. OpenSpec change `m0-core`.
+Exit: interpreter soundness and completeness, legal configurations, selection, determinism and enabled events are proven, and CI runs the theorem and axiom checks. OpenSpec changes `m0-verification-hygiene` (delivered), `m0-chart-model`, `m0-datamodel` and `m0-step-semantics`.
 
 ## M1 XML and SCXML
 

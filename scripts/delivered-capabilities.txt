@@ -1,0 +1,2 @@
+# Capabilities whose milestone work is delivered; scripts/check_theorems.py checks their theorems.
+verification-hygiene
