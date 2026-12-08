@@ -197,6 +197,7 @@ end
 
 /-- Execute one block (an `<onentry>`, `<onexit>`, transition or `<finalize>` body); an error
 abandons the block and is queued, the next block runs regardless. -/
+-- @tg: implements:: [[openspec:datamodel#Errors Become Events]]
 def execBlock (ctx : Ctx) (b : List (Action D)) (st : ExState D) : ExState D :=
   (execActs ctx b st).1
 

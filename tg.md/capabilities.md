@@ -27,6 +27,8 @@ The full-internal-causal-graph termination certificate and fuel-free `startTotal
 
 The `Store`-threading datamodel interface, `DmCodec`, errors as events, `In()` in the core, Null, and Tape with fault latching outside `DmError`. Libraries `Harel.Core` and `Harel.Tape`, milestones [[roadmap#M0 Core]] and [[roadmap#M2 Tape and vertep differential]]. OpenSpec: `datamodel`.
 
+Change `m0-datamodel` delivered the M0 part: the interface in `Harel.Core.Datamodel`, errors as events in `execBlock` and `firstEnabled`, `In()` in `ctxOf`, and `Harel.Core.Null`. Tape follows in M2, which adds `datamodel` to the delivered capabilities.
+
 ## Native datamodel
 
 hareL4's 6-value expression language (`null` absence), `LawfulDmCodec`, IRP vocabulary coverage, static types (`nullable τ`), typed event payloads and soundness. Library `Harel.Native`, milestones [[roadmap#M3 Native, system and IRP]] and [[roadmap#M4 Types]]. OpenSpec: `native-datamodel`.

@@ -149,7 +149,9 @@ theorem Variant.appendixD_lawful : Variant.appendixD.Lawful := fun _ c => Policy
 
 /-! ## Guard evaluation -/
 
-/-- Try transitions in order; the first that matches the event and whose condition holds. -/
+/-- Try transitions in order; the first that matches the event and whose condition holds. A
+condition that errors is false and queues `error.execution`. -/
+-- @tg: implements:: [[openspec:datamodel#Errors Become Events]]
 def firstEnabled {n : Nat} (ctx : Ctx) (ev : Option String) :
     List (TId n × Transition D) → ExState D → Option (TId n) × ExState D
   | [], st => (none, st)

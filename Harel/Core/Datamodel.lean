@@ -38,7 +38,7 @@ structure Ctx where
 
 /-- A datamodel: the types an SCXML chart's expressions are written in, and the pure, total,
 `Store`-threading operations the core calls. -/
--- @tg: implements:: [[openspec:datamodel#Datamodel Interface]] {confidence: partial}
+-- @tg: implements:: [[openspec:datamodel#Datamodel Interface]]
 structure Datamodel where
   /-- Expressions and conditions. -/
   Expr : Type

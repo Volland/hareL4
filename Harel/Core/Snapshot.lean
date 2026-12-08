@@ -93,6 +93,7 @@ def WFChart.find (c : WFChart D) (id : String) : Option (Fin c.n) :=
   (List.finRange c.n).find? (fun i => (c.state i).id == id)
 
 /-- The context the datamodel evaluates in: `In(id)` against a configuration. -/
+-- @tg: implements:: [[openspec:datamodel#In Predicate Is Native]]
 def ctxOf (c : WFChart D) (cfg : SSet c.n) : Ctx :=
   ⟨fun id => match c.find id with | some i => cfg.mem i | none => false⟩
 
