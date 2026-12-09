@@ -69,13 +69,14 @@ lean_exe «harel-irp» where
   root := `HarelIrp
 
 /-- `lake test`: the Lean test files, then the W3C IRP suite run natively (its vocabulary, then
-every applicable test). -/
+every applicable test), then the import, export and import again of every document. -/
 -- @tg: implements:: [[openspec:conformance#Native IRP Run]]
 @[test_driver] script test do
   let run (cmd : String) (args : Array String) : IO UInt32 := do
     (← IO.Process.spawn { cmd, args }).wait
   for (cmd, args) in [("scripts/run_tests.sh", #[]), ("lake", #["build", "harel-irp"]),
-      ("lake", #["exe", "harel-irp", "--vocab"]), ("lake", #["exe", "harel-irp"])] do
+      ("lake", #["exe", "harel-irp", "--vocab"]), ("lake", #["exe", "harel-irp"]),
+      ("lake", #["exe", "harel-irp", "--normalise"])] do
     let code ← run cmd args
     if code != 0 then return code
   return 0

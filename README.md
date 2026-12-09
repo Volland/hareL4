@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-design-orange.svg" alt="status: design">
+  <img src="https://img.shields.io/badge/status-alpha-yellow.svg" alt="status: alpha">
   <img src="https://img.shields.io/badge/Lean-4-blue.svg" alt="Lean 4">
   <img src="https://img.shields.io/badge/axioms-propext%20%C2%B7%20Quot.sound%20%C2%B7%20Classical.choice-6366f1.svg" alt="axioms">
   <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="license"></a>
@@ -27,7 +27,7 @@
 
 ---
 
-> **Status: design.** The specification and architecture decisions are written and reviewed. No Lean code is published yet; milestone M0 (the core semantics) is next. The Lean in this README shows the intended API.
+> **Status: alpha.** Milestones M0 to M5 and the DSL half of M6 are delivered: the proven core, XML and SCXML, the vertep differential, the Native datamodel with its type system, the system layer, the native W3C IRP run (161 of 161 applicable tests), termination certificates, the property checker and the `statechart` DSL. The rebase of vertep's Lean model onto hareL4, the rest of M6, is in progress. The examples below are compiled by CI (`Tests/Readme.lean`).
 
 ## Why
 
@@ -42,26 +42,40 @@ hareL4 makes the semantics itself an object of proof:
 - **A proven path from text to chart**: a total XML parser (`WFXml`) and SCXML importer (`LawfulDmCodec`), with `parse (print c) = ok c`.
 - **Theorems about your chart**: a checker emits a certificate, and a verifier the Lean kernel runs turns it into a theorem with no axiom beyond the standard three.
 
-## What it will look like
+## What it looks like
 
 ```lean
-import Harel
+import Harel.Scxml
+import Harel.Check
+
+open Harel.Core Harel.Check
 
 -- An existing SCXML file becomes a Lean constant, checked well formed at compile time.
-def order : WFChart Native := scxml_file% "order.scxml"
+def order : WFChart Null := scxml_file% "order.scxml"
 
--- A property of that chart, established by a kernel-checked certificate.
-theorem paid_only_after_payment :
-    Unreachable order (inState "paid" ∧ total ≤ 0) := by
-  harel_check
+-- The events the environment may send.
+def env : List (Event Null.Val) := [{ name := "pay" }, { name := "cancel" }]
+
+-- The checker finds a certificate: the fuel and the exploration rounds.
+#eval proveAlways .prose order env fun s => !(inState order "paid" s && inState order "cancelled" s)
+-- Except.ok { fuel := 1, rounds := 2 }
+
+-- The kernel checks it: an order is never both paid and cancelled.
+theorem never_paid_and_cancelled :
+    Always .prose order env fun s => !(inState order "paid" s && inState order "cancelled" s) :=
+  invariant_sound (cert := ⟨1, 2⟩) (by decide +kernel)
 ```
+
+`Unreachable`, `Reach` (with a witness trace), `DeadlockFree` and `NeverDropped` work the same way, and `#print axioms` on each theorem shows only the standard three. The checker explores charts whose datamodel has decided equality of stores and values, such as Null. It does not yet explore Native charts: it refuses them, and names the first data item whose values are unbounded.
 
 Charts can also be written as Lean structure literals or in a `statechart` syntax with typed data and typed event payloads, and exported back to SCXML for any conforming engine.
 
 ```lean
 import Harel.Dsl
 
-statechart order where
+open Harel.Native
+
+statechart shop where
   event pay : {amount : Int}
   data total : Int := 0
   state idle where
@@ -69,8 +83,8 @@ statechart order where
   final paid
 
 -- Declared with the chart, checked by the kernel:
-example : ChartOk order.sig order := order.typed      -- it type-checks
-example := order.roundTrip                            -- parse (print order.val) = .ok order.val
+example : ChartOk shop.sig shop := shop.typed      -- it type-checks
+example := shop.roundTrip                          -- parse (print shop.val) = .ok shop.val
 ```
 
 An error is reported at the element it concerns: an undeclared target at the target, an ill-typed guard at the guard. `wf! { states := … }` turns a structure literal into a `WFChart`, and its error names the rule that fails.
@@ -116,32 +130,43 @@ flowchart BT
 
 ## Roadmap
 
-| Milestone | Delivers | Exit criterion |
-| --- | --- | --- |
-| **M0** Core | IR, `WellFormed`, relational spec, variants, interpreter | soundness, completeness, legality, selection, determinism proven |
-| **M1** XML and SCXML | proven XML subset, SCXML import/export, `scxml_file%` | `parse (print c) = ok c` proven |
-| **M2** Tape and differential | recorded-answer datamodel, `harel-oracle` | agreement with [vertep](https://github.com/Volland/vertep)'s Rust core on its trace corpus |
-| **M3** Native, system, IRP | expression language, timers, invoke, test runner | every applicable mandatory W3C IRP test passes in Lean |
-| **M4** Types | static types, typed event payloads | type soundness proven |
-| **M5** Termination and checking | termination certificates, property checker | kernel-checked invariants on example charts |
-| **M6** DSL and vertep rebase | `statechart` syntax | vertep's Lean model built on hareL4 |
+| Milestone | Delivers | Exit criterion | Status |
+| --- | --- | --- | --- |
+| **M0** Core | IR, `WellFormed`, relational spec, variants, interpreter | soundness, completeness, legality, selection, determinism proven | delivered |
+| **M1** XML and SCXML | proven XML subset, SCXML import/export, `scxml_file%` | `parse (print c) = ok c` proven | delivered |
+| **M2** Tape and differential | recorded-answer datamodel, `harel-oracle` | agreement with [vertep](https://github.com/Volland/vertep)'s Rust core on its trace corpus | delivered: 356 of 405, the rest in a reasoned baseline |
+| **M3** Native, system, IRP | expression language, timers, invoke, test runner | every applicable mandatory W3C IRP test passes in Lean | delivered: 161 of 161 |
+| **M4** Types | static types, typed event payloads | type soundness proven | delivered |
+| **M5** Termination and checking | termination certificates, property checker | kernel-checked invariants on example charts | delivered |
+| **M6** DSL and vertep rebase | `statechart` syntax, `wf!` | vertep's Lean model built on hareL4 | DSL delivered; the rebase is staged in vertep |
 
 ## Relation to vertep
 
 [vertep](https://github.com/Volland/vertep) is a Rust family of crates for durable SCXML actors and AI agents bounded by statecharts, with a Lean model used as a differential oracle. hareL4 is designed as the general, proven foundation that vertep's Lean model will be rebased onto: it keeps vertep's `vt:` extensions, answers the "which events are enabled now" question vertep's deciders rely on, and runs vertep's recorded traces through its Tape datamodel.
 
+## Building and testing
+
+```sh
+lake build                     # every library; warnings, sorry included, are errors
+lake test                      # the Lean tests, then the W3C IRP suite run natively
+lake exe harel-irp --normalise # import, export and import again every IRP and example document
+python3 scripts/check_theorems.py  # every theorem the specs name exists, with the three axioms only
+```
+
 ## Repository layout
 
 | Path | What is there |
 | --- | --- |
-| [`openspec/specs/`](openspec/specs) | 12 capabilities, 70 requirements, 46 named Lean theorems across every proof obligation |
+| `Harel/` | the Lean library: ten `lean_lib` targets, one per layer |
+| `Tests/` | Lean tests, the W3C IRP suite (`Tests/irp`) and vertep's recorded traces (`Tests/oracle`) |
+| [`openspec/specs/`](openspec/specs) | 12 capabilities, 89 requirements, 56 named Lean theorems |
 | [`tg.md/`](tg.md) | overview, decisions, constraints, glossary, capabilities and roadmap as a typed graph (`tg check`) |
+| `scripts/` | the CI checks: theorems and axioms, layering, policy, IRP manifest, differential |
 | [`site/`](site) | the static website, published to GitHub Pages |
-| `Harel/` | the Lean library (from M0) |
 
 ## Contributing
 
-The design is open for review now: issues on the specs and decisions are the most useful contribution. Proposals follow the OpenSpec workflow in [`openspec/config.yaml`](openspec/config.yaml); a change that breaks a design rule must propose a superseding decision.
+Issues on the specs, the decisions and the proofs are welcome. Proposals follow the OpenSpec workflow in [`openspec/config.yaml`](openspec/config.yaml); a change that breaks a design rule must propose a superseding decision.
 
 ## License
 

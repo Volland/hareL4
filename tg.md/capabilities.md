@@ -63,7 +63,7 @@ Delivered by change `m1-xml`: `Harel.Xml.Basic`, `Print`, `Parse` and `RoundTrip
 
 SCXML import and export over `[DmCodec D]`, the `harel:variant` attribute, the proven `LawfulDmCodec` round trip and `scxml_file%`. Library `Harel.Scxml`, milestone [[roadmap#M1 XML and SCXML]]. OpenSpec: `scxml-format`.
 
-Delivered by change `m1-scxml-format`: `Harel.Scxml.Basic`, `Export`, `Import`, `Parse`, `RoundTrip` and `File`. The design is in [[decisions#Round trip holds for exportable charts]], [[decisions#Import fuel is the element count]] and [[decisions#scxml_file% reflects the imported chart]]. Change `m2-inline-markup` added markup values in `<content>`, `<data>` and `<assign>` ([[decisions#Markup values kept as XML fragments]]). Tape import arrived with M2; Native import arrives with M3.
+Delivered by change `m1-scxml-format`: `Harel.Scxml.Basic`, `Export`, `Import`, `Parse`, `RoundTrip` and `File`. The design is in [[decisions#Round trip holds for exportable charts]], [[decisions#Import fuel is the element count]] and [[decisions#scxml_file% reflects the imported chart]]. Change `m2-inline-markup` added markup values in `<content>`, `<data>` and `<assign>` ([[decisions#Markup values kept as XML fragments]]). Tape import arrived with M2; Native import arrives with M3. `harel-irp --normalise` imports, exports and imports again every IRP document and the example corpus (change `m6-trace-gaps`).
 
 ## Property checking
 

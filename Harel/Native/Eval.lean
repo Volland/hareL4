@@ -24,6 +24,7 @@ def scxmlProcessor : String := "http://www.w3.org/TR/scxml/#SCXMLEventProcessor"
 /-- Why an evaluation failed. A type fault (a value of the wrong kind, an undeclared or read-only
 name, an expression that does not parse) is what the static types rule out; division by zero and
 an index out of range in an assignment are value faults, which they do not. -/
+-- @tg: implements:: [[openspec:native-datamodel#Fault Classification]]
 inductive Fault where
   | type (msg : String)
   | divZero
@@ -277,6 +278,7 @@ open Harel.Core
 
 /-- The Native datamodel. -/
 -- @tg: implements:: [[openspec:native-datamodel#Native Values And Expressions]]
+-- @tg: implements:: [[openspec:native-datamodel#Untyped Charts Still Run]] {note: "every location is dynamically typed; faults become error.execution"}
 @[reducible] def Native : Datamodel where
   Expr := Expr
   Loc := Loc

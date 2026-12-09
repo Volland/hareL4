@@ -256,6 +256,29 @@ def host (files : List (String × String)) : Host Native where
     { Store.initFor sid c.1.name with
       params := match params with | some (.record fs) => fs | _ => [] }
 
+/-- Import, export and import again: the chart's SCXML text, and whether the second import
+prints the same. Export normalises whitespace, attribute order, defaults and comments, so the
+first import is compared with the second, not with the source text. -/
+def normalisesFor (D : Datamodel) [DmCodec D] (c : Chart D) : Except String Bool :=
+  let p := Harel.Scxml.print c
+  match Harel.Scxml.parse (D := D) p with
+  | .ok c' => .ok (Harel.Scxml.print c' == p)
+  | .error e => .error s!"re-import: {e.msg}"
+
+/-- `normalisesFor` on a document: an IRP test document (translated first, `irp`) or a plain
+SCXML file, in the Null datamodel when it says so and the Native datamodel otherwise. `.error`
+when the document does not import; `.ok false` when the two imports differ. -/
+-- @tg: implements:: [[openspec:scxml-format#Document Normalisation Tested]]
+def normalises (files : List (String × String)) (irp : Bool) (text : String) : Except String Bool := do
+  let t ← (Harel.Xml.parse text).mapError (fun e => s!"XML: {e.msg}")
+  let null := isNull t
+  if irp then
+    if null then normalisesFor Null (← loadFor Null files text).1
+    else normalisesFor Native (← loadFor Native files text).1
+  else
+    if null then normalisesFor Null (← (Harel.Scxml.parse (D := Null) text).mapError (·.msg))
+    else normalisesFor Native (← (Harel.Scxml.parse (D := Native) text).mapError (·.msg))
+
 /-- How a test ended. -/
 inductive Verdict where
   | pass

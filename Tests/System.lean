@@ -161,6 +161,33 @@ example (v : Variant) (c : WFChart Native) (s : Snapshot Native c.n) (effs : Lis
     (h : Spec.StartFrom v c (Snapshot.fresh c (Store.initFor "session1" none) "session1" (some [])) s effs) :
     Legal c s.config := Spec.startFrom_legal v c _ s effs h
 
+-- Every system step, including the ones that start, step or cancel a child, keeps every
+-- session of the tree legal.
+-- @tg: verifies:: [[openspec:system-layer#Session Legality#Child sessions legal]]
+example (fuel : Nat) (v : Variant) (σ σ' : Sys Native) (h : step host fuel v σ = .step σ')
+    (hl : AllLegal σ) : AllLegal σ' :=
+  step_legal (step_sound host fuel v σ σ' h) hl
+
+/-- The external handler of `httpHost`: HTTP invokes answer with `reply`. -/
+def httpHandler (type : String) (_ : Option String) (_ : Option Value) : Option (List (Event Value)) :=
+  if type == "http://www.w3.org/TR/scxml/#BasicHTTPEventProcessor" then
+    some [{ name := "reply", type := .external }]
+  else none
+
+/-- `host` with the HTTP handler. -/
+def httpHost : Host Native := { host with other := httpHandler }
+
+-- An invoke of another type goes to the handler, and its events come back tagged with the
+-- invoke id.
+#guard match chartOf (doc ("<state id=\"s0\">" ++
+    "<invoke id=\"h\" type=\"http://www.w3.org/TR/scxml/#BasicHTTPEventProcessor\" src=\"http://example.org\"/>" ++
+    "<transition event=\"reply\" cond=\"_event.invokeid == 'h'\" target=\"pass\"/>" ++
+    "<transition event=\"*\" target=\"fail\"/></state><final id=\"pass\"/><final id=\"fail\"/>")) with
+  | some c =>
+    let (σ, _) := runChart httpHost 200 .appendixD 500 c
+    σ.trace.any fun | .done 0 => true | _ => false
+  | none => false
+
 -- The executable step is a relational step.
 example (fuel : Nat) (v : Variant) (σ σ' : Sys Native) (h : step host fuel v σ = .step σ') :
     SystemStep host v σ σ' := step_sound host fuel v σ σ' h

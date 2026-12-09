@@ -95,6 +95,7 @@ def commErrorEvent (sid : String) : Event D.Val :=
 /-- Whether a session in a system can dispatch to `target`: no target (its own external queue),
 `#_internal`, its own `#_scxml_` address, or one of the system's `peers`. Outside a system every
 target is dispatched. -/
+-- @tg: implements:: [[openspec:step-semantics#Unreachable Targets In A System]]
 def ExState.reaches (st : ExState D) : Option String → Bool
   | none => true
   | some t => match st.peers with

@@ -109,4 +109,24 @@ example (c : WFChart Native) (hc : ChartOk T c) {s s' : Snapshot Native c.n} {e 
     (h : Spec.MacrostepN .appendixD c s e k s' effs) : StoreOk T.data s'.store :=
   Typing.store_preserved hc hs he h
 
+/-! ## Macrostep invariants (step-semantics) -/
+
+-- A transition body's obligation assumes only events the transition matches.
+-- @tg: verifies:: [[openspec:step-semantics#Macrostep Invariants#Transition bodies]]
+example {D : Datamodel} {c : WFChart D} {I : Invariant D} {Good : Event D.Val → Prop}
+    (hp : Preserves c I Good) (ev : Option String) (ctx : Ctx) (s : Fin c.n) (tr : Transition D)
+    (st : ExState D) (hm : tr ∈ (c.state s).transitions) (hmatch : tr.matches ev = true)
+    (h : st.Holds I ev) : (execBlock ctx tr.body st).Holds I ev :=
+  hp.body ev ctx s tr st hm hmatch h
+
+-- The Native type system proves only the per-construct obligations (`Typing.preserves`); the
+-- invariant of whole macrosteps then comes from the core, with no induction of its own.
+-- @tg: verifies:: [[openspec:step-semantics#Macrostep Invariants#Datamodel invariant]]
+example {T : Sig} {c : WFChart Native} (hc : ChartOk T c) {fuel : Nat} {v : Variant}
+    {s s' : Snapshot Native c.n} {e : Event Value} {effs : List (Effect Value)}
+    (hs : Typing.SessionTyped T none s.store s.internal []) (he : Typing.Conforms T e)
+    (h : Interp.macrostep fuel v c s e = .ok s' effs) :
+    Typing.SessionTyped T none s'.store s'.internal effs :=
+  Spec.macrostep_preserves_interp (Typing.preserves hc) hs he h
+
 end TypingTests

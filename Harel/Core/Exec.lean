@@ -99,6 +99,7 @@ def scxmlType : Option String → Bool
 
 /-- Everything of a `<send>` after its id. -/
 -- @tg: implements:: [[openspec:step-semantics#SCXML Event I/O Processor]]
+-- @tg: implements:: [[openspec:step-semantics#Unreachable Targets In A System]]
 def sendRest (ctx : Ctx) (s : Send D) (sid : String) (exposed : Bool) : EM D Unit := do
   let ev ← (·.getD "") <$> evalOpt ctx s.event
   let target ← evalOpt ctx s.target

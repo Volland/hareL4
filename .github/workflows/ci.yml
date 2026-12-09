@@ -27,12 +27,13 @@ jobs:
         run: |
           lake build harel-oracle
           python3 scripts/differential.py Tests/oracle/irp --baseline Tests/oracle/irp/baseline.tsv
-      - name: W3C IRP suite, run natively (vocabulary, manifest, applicable tests)
+      - name: W3C IRP suite, run natively (vocabulary, manifest, applicable tests, normalisation)
         run: |
           lake build harel-irp
           lake exe harel-irp --vocab
           python3 scripts/check_irp_manifest.py
           lake exe harel-irp
+          lake exe harel-irp --normalise
       - name: Theorems and axioms
         run: python3 scripts/check_theorems.py
       - name: Check self-test

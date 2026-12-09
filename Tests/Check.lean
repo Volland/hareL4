@@ -101,6 +101,9 @@ def nativeChart : Option (WFChart Harel.Native.Native) :=
 
 /-! The opt-in tier: `native_decide` trusts the compiler, and the axioms say so. -/
 
+-- The tier is used here, outside `Harel/`: every verifier is a Boolean decision, so
+-- `native_decide` can discharge it instead of `decide +kernel`.
+-- @tg: implements:: [[openspec:property-checking#Opt-In Native Decide Tier]]
 -- @tg: verifies:: [[openspec:property-checking#Opt-In Native Decide Tier#Extra axiom visible]]
 theorem order_one_state :
     Unreachable .prose order orderEnv fun s => inState order "idle" s && inState order "cart" s :=

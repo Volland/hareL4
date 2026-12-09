@@ -11,6 +11,10 @@ translated to the Native datamodel and run as a system.
 - By default it runs every test `applicability.tsv` marks applicable, and fails if any fails.
 - `--all` runs every test and prints the verdicts, applicable or not.
 - `--vocab` checks that every `conf:` name a mandatory test uses has a Native translation.
+- `--normalise` imports, exports and imports again every document of the suite and every
+  `.scxml` file of the example corpus `Tests/scxml`. It fails if two imports differ, or if a
+  document of an applicable test or of the corpus does not import; a document of a test the
+  manifest excludes (another datamodel, the HTTP processor) that does not import is listed.
 
 Exit codes: 0 when everything passes; 1 when a test fails or a name has no translation; 3 on bad
 input.
@@ -60,6 +64,37 @@ def verdictLine (id : String) : Verdict → String
   | .pass => s!"pass  {id}"
   | .fail why => s!"FAIL  {id}: {why}"
 
+/-- Import, export and import again every IRP document and every example `.scxml` file. -/
+-- @tg: implements:: [[openspec:scxml-format#Document Normalisation Tested]]
+-- @tg: verifies:: [[openspec:scxml-format#Document Normalisation Tested#IRP corpus]]
+def normaliseAll (dir : System.FilePath) (rows : List Row) : IO UInt32 := do
+  let mut same := 0
+  let mut differ := 0
+  let mut skipped := 0
+  let mut failed := 0
+  -- name, sibling files, IRP document?, must import?, text
+  let mut docs : List (String × List (String × String) × Bool × Bool × String) := []
+  for r in rows do
+    let files ← filesOf dir r.id
+    for (n, text) in files do
+      if n.endsWith ".txml" then docs := docs ++ [(s!"{r.id}/{n}", files, true, r.applies, text)]
+  let corpus : System.FilePath := "Tests/scxml"
+  if ← corpus.isDir then
+    for e in ← corpus.readDir do
+      if e.fileName.endsWith ".scxml" then
+        docs := docs ++ [(e.path.toString, [], false, true, ← IO.FS.readFile e.path)]
+  for (name, files, irp, must, text) in docs do
+    match Harel.Conformance.Irp.normalises files irp text with
+    | .ok true => same := same + 1
+    | .ok false => differ := differ + 1; IO.println s!"DIFFER  {name}"
+    | .error e =>
+      if must then failed := failed + 1; IO.println s!"FAIL    {name}: {e}"
+      else skipped := skipped + 1; IO.println s!"skip    {name} (test not applicable): {e}"
+  IO.println (s!"normalise: {same} of {docs.length} documents import, export and import the same; " ++
+    s!"{differ} differ, {failed} of applicable tests or the corpus do not import, " ++
+    s!"{skipped} of excluded tests do not import")
+  return if differ == 0 && failed == 0 then 0 else 1
+
 def main (args : List String) : IO UInt32 := do
   let dir : System.FilePath := (args.find? (!·.startsWith "--")).getD "Tests/irp"
   let rows ← readRows dir
@@ -75,6 +110,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println s!"conf: vocabulary of the mandatory tests: {distinct.length} names"
     for n in missing do IO.println s!"no Native translation: conf:{n}"
     return if missing.isEmpty then 0 else 1
+  if args.contains "--normalise" then return ← normaliseAll dir rows
   let todo := if args.contains "--all" then rows else rows.filter (·.applies)
   let mut failed := 0
   for r in todo do

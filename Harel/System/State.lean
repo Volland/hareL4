@@ -264,6 +264,7 @@ namespace Sys
 /-- Perform one effect of session `me`. A send the core accepted always routes, since the core
 checked its target against `peersOf`; one that does not is dropped. -/
 -- @tg: implements:: [[openspec:system-layer#Event Routing]]
+-- @tg: implements:: [[openspec:system-layer#Other Invoke Types]]
 def perform (host : Host D) (me : Session D) (σ : Sys D) : Effect D.Val → Sys D
   | .send ev target _ sendid delay data exposed =>
     match σ.route me target with

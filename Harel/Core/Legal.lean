@@ -873,6 +873,7 @@ theorem settle_legal (v : Variant) (c : WFChart D) {m : Mach D c.n} {k : Nat} {m
     exact hc ▸ hL
 
 /-- Startup reaches a legal configuration. -/
+-- @tg: implements:: [[openspec:step-semantics#Legal Sessions In A System]]
 theorem startFrom_legal (v : Variant) (c : WFChart D) (s₀ s : Snapshot D c.n)
     (effs : List (Effect D.Val)) (h : StartFrom v c s₀ s effs) : Legal c s.config := by
   obtain ⟨k, hs⟩ := h
@@ -928,6 +929,7 @@ theorem start_legal (v : Variant) (c : WFChart D) (s : Snapshot D c.n)
 
 /-- A macrostep from a legal configuration reaches a legal configuration. -/
 -- @tg: implements:: [[openspec:step-semantics#Legal Configurations]]
+-- @tg: implements:: [[openspec:step-semantics#Legal Sessions In A System]]
 theorem macrostep_legal (v : Variant) (c : WFChart D) (s s' : Snapshot D c.n) (e : Event D.Val)
     (effs : List (Effect D.Val)) (h : Macrostep v c s e s' effs) (hL : Legal c s.config) :
     Legal c s'.config := by

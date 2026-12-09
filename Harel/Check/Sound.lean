@@ -21,12 +21,14 @@ open Harel.Core
 variable {D : Datamodel} [DecidableEq D.Store] [DecidableEq D.Val]
 
 /-- An invariant certificate: the fuel for each start and macrostep, and the exploration rounds. -/
+-- @tg: implements:: [[openspec:property-checking#Certificates]]
 structure Cert where
   fuel : Nat
   rounds : Nat
 deriving Repr, DecidableEq
 
 /-- A reachability certificate: the fuel and the environment events that lead to the snapshot. -/
+-- @tg: implements:: [[openspec:property-checking#Certificates]]
 structure Witness (V : Type) where
   fuel : Nat
   events : List (Event V)
