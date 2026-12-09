@@ -23,6 +23,8 @@ jobs:
         run: lake build
       - name: Tests
         run: scripts/run_tests.sh
+      - name: Downstream project (hareL4 as a Lake dependency)
+        run: scripts/check_consumer.sh
       - name: Differential (IRP corpus recorded by vertep, against the baseline)
         run: |
           lake build harel-oracle

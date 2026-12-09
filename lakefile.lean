@@ -10,6 +10,9 @@ package hareL4 where
   version := v!"0.1.0"
   description := "Harel statecharts you can prove things about."
   license := "MIT OR Apache-2.0"
+  licenseFiles := #["LICENSE-MIT", "LICENSE-APACHE"]
+  keywords := #["software-verification", "statecharts", "scxml", "state-machines", "dsl"]
+  homepage := "https://volland.github.io/hareL4/"
   leanOptions := #[⟨`autoImplicit, false⟩]
 
 /-- Options every library builds with: warnings (including `sorry`) are errors. -/

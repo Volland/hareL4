@@ -980,3 +980,25 @@ A bridge first, then consumers one at a time with the old step still running as 
 Rewrite every consumer in one change: nothing would check the move while it happens.
 
 </option>
+
+## Distributed through Reservoir
+
+hareL4 is consumed as a Lake git dependency at a version tag (`v0.1.0` first) and is listed on Reservoir, which indexes public GitHub packages with a root `lake-manifest.json`, an OSI licence GitHub detects and two stars.
+
+- motivated_by:: [[decisions#One package with layered libraries]] {weight: primary, since: "2026-12-09"}
+- motivated_by:: [[decisions#Lean core and Std only]] {weight: secondary, since: "2026-12-09", note: "No dependencies means a consumer builds hareL4 from source with nothing else to resolve"}
+- part_of:: [[capabilities#Verification hygiene]]
+
+The lakefile carries Reservoir's metadata: description, keywords, homepage and both licence files. The `license` field stays `MIT OR Apache-2.0`, although Reservoir displays only single SPDX identifiers, because the dual licence is a requirement. Inclusion goes by the licence GitHub detects, Apache-2.0.
+
+<option id="tag-and-git" outcome="chosen">
+
+Version tags matching Lake's default `versionTags` (`v` and a digit), so Reservoir and `require ... @ "v0.1.0"` pick the same revisions.
+
+</option>
+
+<option id="single-licence" outcome="rejected">
+
+Declaring `license := "Apache-2.0"` for Reservoir's display: it would misstate the licence and break the Licence requirement.
+
+</option>

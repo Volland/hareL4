@@ -144,6 +144,16 @@ flowchart BT
 
 [vertep](https://github.com/Volland/vertep) is a Rust family of crates for durable SCXML actors and AI agents bounded by statecharts, with a Lean model used as a differential oracle. hareL4 is designed as the general, proven foundation that vertep's Lean model will be rebased onto: it keeps vertep's `vt:` extensions, answers the "which events are enabled now" question vertep's deciders rely on, and runs vertep's recorded traces through its Tape datamodel.
 
+## Using hareL4 in your project
+
+Add hareL4 to your `lakefile.lean` and use the same toolchain (`leanprover/lean4:v4.36.0`):
+
+```lean
+require hareL4 from git "https://github.com/Volland/hareL4" @ "v0.1.0"
+```
+
+Once the package is indexed on [Reservoir](https://reservoir.lean-lang.org), the short form `require "Volland" / "hareL4" @ git "v0.1.0"` works too. Then import the layers you need: `Harel.Core`, `Harel.Native`, `Harel.Scxml`, `Harel.Check`, `Harel.Dsl` and so on. hareL4 has no dependencies of its own; a first build compiles it from source in a minute or two.
+
 ## Building and testing
 
 ```sh
