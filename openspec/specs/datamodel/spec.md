@@ -16,6 +16,10 @@ Defines the datamodel interface the core semantics is generic over, and the Null
 - **WHEN** a datamodel operation fails after changing its store
 - **THEN** the core continues from the changed store and places `error.execution` on the internal queue
 
+#### Scenario: Markup content is text
+- **WHEN** a `<send>` or `<data>` holds markup in no namespace
+- **THEN** the datamodel is asked to evaluate its text, which declares `xmlns=""` where the namespace changes
+
 ### Requirement: Errors Become Events
 When a datamodel operation returns an error, the semantics SHALL abandon the rest of the current executable content block and place `error.execution` on the internal queue (W3C SCXML 5.10, 4.9). A condition that errors SHALL be false and raise it. `<data>` items SHALL be declared unbound first and then given their initial values in document order; a value that errors SHALL leave its item unbound and raise it.
 

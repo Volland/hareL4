@@ -35,7 +35,7 @@ inductive Effect (V : Type) where
       (delay : Nat) (data : Option V) (exposed : Bool)
   | cancel (sendid : String)
   | invoke (invokeid : String) (type : Option String) (src : Option String) (data : Option V)
-      (autoforward : Bool)
+      (content : Option V) (autoforward : Bool)
   | uninvoke (invokeid : String)
   | forward (invokeid : String) (event : Event V)
   | log (label : Option String) (value : Option V)

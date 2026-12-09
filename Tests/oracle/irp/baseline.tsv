@@ -1,76 +1,14 @@
 # Documents of the IRP corpus that do not agree, with the reason (scripts/differential.py --baseline).
 # name	outcome	category	reason
-187-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-187-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-191-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-191-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-192-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-192-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-207-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-207-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-215-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-215-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-220-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-220-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-223-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-223-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-224-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-224-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-225-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-225-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-226-cel-0	differ	m3-host-content	vertep's host inlines the invoke src document into the Invoke effect
-226-ecmascript-0	differ	m3-host-content	vertep's host inlines the invoke src document into the Invoke effect
-228-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-228-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-229-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-229-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-230-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-230-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-232-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-232-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-233-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-233-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-234-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-234-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-235-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-235-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-236-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-236-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-237-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-237-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-239-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-239-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-240-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-240-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-241-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-241-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-242-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-242-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-243-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-243-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-244-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-244-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-245-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-245-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-247-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-247-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-250-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-250-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-252-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-252-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-253-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-253-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-276-cel-0	differ	m3-host-content	vertep's host inlines the invoke src document into the Invoke effect
-276-ecmascript-0	differ	m3-host-content	vertep's host inlines the invoke src document into the Invoke effect
-288-cel-0	fail	assign-content	<assign> with child content instead of expr is not in the chart IR
-288-ecmascript-0	fail	assign-content	<assign> with child content instead of expr is not in the chart IR
+226-cel-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
+226-ecmascript-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
+239-cel-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
+239-ecmascript-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
+242-cel-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
+242-ecmascript-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
+276-cel-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
+276-ecmascript-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
 301-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (src not loadable); no records
-338-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-338-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-347-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-347-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-422-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-422-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
 446-ecmascript-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
 463-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 464-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
@@ -96,8 +34,6 @@
 513-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (src not loadable); no records
 521-cel-0	fail	m3-communication	error.communication for an unreachable target is raised by the system layer
 521-ecmascript-0	fail	m3-communication	error.communication for an unreachable target is raised by the system layer
-530-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-530-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
 537-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 539-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 540-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
@@ -109,10 +45,7 @@
 547-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 552-cel-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
 552-ecmascript-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
-554-cel-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
-554-ecmascript-0	fail	m3-inline-document	<invoke><content> holds an inline <scxml> child document
 555-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
-557-ecmascript-0	fail	xml-values	XML markup as a <data>/<content> value is not in the chart IR
+557-ecmascript-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
 558-ecmascript-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
-561-ecmascript-0	fail	xml-values	XML markup as a <data>/<content> value is not in the chart IR
 568-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records

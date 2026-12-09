@@ -29,10 +29,12 @@ inductive IdSpec where
   | lit (id : String)
   | loc (l : D.Loc)
 
-/-- `<content>`: an expression or inline text. -/
+/-- `<content>`: an expression, inline text, or inline markup (children of which at least one is
+an element, such as an inline `<scxml>` child document). -/
 inductive Content where
   | expr (e : D.Expr)
   | text (s : String)
+  | markup (nodes : List XNode)
 
 /-- `<param name expr|location>`. -/
 structure Param where
@@ -58,7 +60,8 @@ mutual
 inductive Action where
   | raise (event : String)
   | log (label : Option String) (expr : Option D.Expr)
-  | assign (loc : D.Loc) (expr : D.Expr)
+  /-- `<assign>` with `expr`, or with its children as the value. -/
+  | assign (loc : D.Loc) (value : Content D)
   /-- `<script>`, evaluated for its effect on the store. -/
   | script (expr : D.Expr)
   /-- `<if>` with its `<elseif>` and `<else>` clauses, in order; `<else>` has no condition. -/

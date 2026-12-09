@@ -151,13 +151,14 @@ def Mach.pop {n : Nat} (m : Mach D n) : Mach D n :=
   ⟨{ m.snap with internal := m.snap.internal.tail }, m.effs⟩
 
 /-- The instructions run when an external event arrives: `<finalize>` of the invocation it
-comes from, and forwarding to `autoforward` invocations (Appendix D `mainEventLoop`). -/
+comes from, and forwarding to `autoforward` invocations (Appendix D `mainEventLoop`), except to
+an invocation the event reports finished. -/
 def externalInstrs (c : WFChart D) (s : Snapshot D c.n) (e : Event D.Val) : List (Instr D c.n) :=
   s.invocations.flatMap fun inv =>
     (if e.invokeid == some inv.invokeid then
       [.block s.config ((((c.state inv.state).invokes[inv.index]?).map (·.finalize)).getD [])]
      else []) ++
-    (if inv.autoforward then [.emit (.forward inv.invokeid e)] else [])
+    (if inv.autoforward && !finishes e inv then [.emit (.forward inv.invokeid e)] else [])
 
 /-- The invocations started at the end of a macrostep, for states entered during it. -/
 def invokeInstrs (c : WFChart D) (s : Snapshot D c.n) : List (Instr D c.n) :=

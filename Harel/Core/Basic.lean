@@ -93,6 +93,42 @@ end
 
 instance : DecidableEq XNode := XNode.decEq
 
+/-- XML text with `&` and `<` escaped, and `"` too when `attr`. -/
+def escapeXml (attr : Bool) (s : String) : String :=
+  s.foldl (fun acc ch => acc ++ match ch with
+    | '&' => "&amp;"
+    | '<' => "&lt;"
+    | '"' => if attr then "&quot;" else "\""
+    | c => c.toString) ""
+
+mutual
+/-- An XML fragment as text, in default namespace `dflt`: an element declares its namespace only
+where it differs from the one in scope, and an element without children is written `<x/>`. -/
+def XNode.render (dflt : String) : XNode → String
+  | .text s => escapeXml false s
+  | .elem ns name attrs children =>
+    let decl := if ns == dflt then "" else " xmlns=\"" ++ escapeXml true ns ++ "\""
+    let as := attrs.foldl (fun acc a => acc ++ " " ++ a.name ++ "=\"" ++ escapeXml true a.value ++ "\"") ""
+    match children with
+    | [] => "<" ++ name ++ decl ++ as ++ "/>"
+    | _ => "<" ++ name ++ decl ++ as ++ ">" ++ XNode.renderList ns children ++ "</" ++ name ++ ">"
+/-- XML fragments as text, in default namespace `dflt`. -/
+def XNode.renderList (dflt : String) : List XNode → String
+  | [] => ""
+  | x :: xs => XNode.render dflt x ++ XNode.renderList dflt xs
+end
+
+/-- Inline markup as text: its fragments written in the SCXML namespace, without the surrounding
+whitespace. -/
+def markupText (nodes : List XNode) : String :=
+  String.ofList ((((XNode.renderList scxmlNs nodes).toList.dropWhile Char.isWhitespace).reverse.dropWhile
+    Char.isWhitespace).reverse)
+
+/-- Whether a fragment is an element. -/
+def XNode.isElem : XNode → Bool
+  | .elem .. => true
+  | .text _ => false
+
 /-- No two attributes share a namespace and local name. -/
 def attrsDistinct : List XAttr → Bool
   | [] => true

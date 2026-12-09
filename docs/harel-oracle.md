@@ -85,6 +85,15 @@ hareL4 asks its datamodel slightly different questions, so it translates the req
 
 Numbers are compared by value: `{"Number": 1.0}` and `{"Number": 1}` are the same value.
 
+vertep records `<data>` initialisation and `<assign>` from children alike (evaluate, then
+`AssignValue`), and the translation reads the pair as a declaration. A recorded declaration with a
+value therefore also answers an assignment of that value to the same location.
+
+Markup in `<content>`, `<data>` and `<assign>` is asked for as its text, which `markupText` writes
+the way vertep reads it from the source: an element declares its namespace only where it differs
+from its parent's (`<books xmlns="">` inside SCXML), an element without children is `<x/>`, and the
+whitespace around the markup is dropped.
+
 A replayed step must make exactly the translated requests, in order, and read every entry. Each
 of these makes the record fail, and the error names the entry's position and both requests:
 - a request that differs from the next entry;
@@ -121,9 +130,11 @@ For each record hareL4 writes:
     author gave `id` or `idlocation`.
   - `Cancel {sendid}`
   - `Invoke {invokeid, type_, src, params, autoforward, state, content}`, where `state` is the
-    invoking state, `content` is `null` and `params` is `"Undefined"` when there are none.
+    invoking state, `type_` is `http://www.w3.org/TR/scxml/` when absent, `content` is an inline
+    child document's text (`null` without content) and `params` is `"Undefined"` when there are
+    none.
   - `CancelInvoke {invokeid}`
-  - `Forward {invokeid, event}`
+  - `Forward {invokeid, event}`, the event with `originverified: false`
 
   When the session terminates, `SessionDone {data, cancelled: false}` is added.
 - **`terminated`** says whether the session terminated in this macrostep.
@@ -143,23 +154,20 @@ lake build harel-oracle
 python3 scripts/differential.py Tests/oracle/irp --baseline Tests/oracle/irp/baseline.tsv
 ```
 
-289 documents agree. Every other document is listed in `baseline.tsv` with its outcome, a
+356 documents agree. Every other document is listed in `baseline.tsv` with its outcome, a
 category and the reason. The run fails if a document outside the baseline does not agree, or if
 a listed document's outcome changes, so a fix must also remove its baseline line.
 
 | category | documents | why they do not agree |
 |---|---|---|
 | `vertep-rejected` | 32 | vertep refused the document (the `xpath` datamodel, an unloadable `src`), so there is nothing to replay |
-| `m3-inline-document` | 68 | `<invoke><content>` holds an inline `<scxml>` child document, which the chart IR cannot hold yet |
-| `m3-host-content` | 4 | vertep's host puts the `src` child document into the `Invoke` effect |
-| `m3-data-src` | 4 | `<data src="file:…">` is loaded by vertep's host |
+| `m3-host-content` | 8 | vertep's host loads an `<invoke src>` document into the `Invoke` effect |
+| `m3-data-src` | 5 | `<data src="file:…">` is loaded by vertep's host |
 | `m3-communication` | 4 | `error.communication` for an unreachable target comes from the system layer |
-| `assign-content` | 2 | `<assign>` with child content instead of `expr` (test 288) |
-| `xml-values` | 2 | XML markup as a `<data>` or `<content>` value (tests 557 and 561) |
 
-The `m3-` categories belong to the native system (M3). The last two are chart IR extensions not
-yet taken on. Agreement is about traces, not about passing the test: of the 31 tests vertep itself
-fails, hareL4 agrees with it on 25 and the other 6 are in the baseline.
+All of them belong to the native system (M3) or to documents vertep cannot run. Agreement is
+about traces, not about passing the test: hareL4 agrees with vertep on tests that vertep itself
+fails.
 
 `tools/vertep-records/` regenerates the corpus from a vertep checkout next to this one
 (`../vertep`):

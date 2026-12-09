@@ -76,6 +76,7 @@ def listA (name : String) (ws : List String) : List Attr :=
 def contentX : Content D → XmlTree
   | .expr e => el "content" [sAttr "expr" (pE e)] []
   | .text s => el "content" [] (textKid s)
+  | .markup m => el "content" [] (toXmlList m)
 
 /-- `<param>`. -/
 def paramX (p : Param D) : XmlTree :=
@@ -106,7 +107,9 @@ mutual
 def actionX : Action D → XmlTree
   | .raise e => el "raise" [sAttr "event" e] []
   | .log l e => el "log" (optA "label" l ++ optA "expr" (e.map pE)) []
-  | .assign l e => el "assign" [sAttr "location" (pL l), sAttr "expr" (pE e)] []
+  | .assign l (.expr e) => el "assign" [sAttr "location" (pL l), sAttr "expr" (pE e)] []
+  | .assign l (.text s) => el "assign" [sAttr "location" (pL l)] (textKid s)
+  | .assign l (.markup m) => el "assign" [sAttr "location" (pL l)] (toXmlList m)
   | .script e => el "script" [] (textKid (pE e))
   | .cond [] => el "if" [] []
   | .cond (.mk g b :: cs) => el "if" (optA "cond" (g.map pE)) (actionsX b ++ clausesX cs)
@@ -136,7 +139,10 @@ def transitionX (t : Transition D) : XmlTree :=
 def dataX (d : DataDecl D) : XmlTree :=
   node "data" (sAttr "id" d.id :: optA "expr" (d.expr.map pE) ++ optA "src" d.src)
     (match d.content with | some (.text s) => s | _ => "")
-    (match d.content with | some (.expr e) => [contentX (.expr e)] | _ => []) d.extensions
+    (match d.content with
+      | some (.expr e) => [contentX (.expr e)]
+      | some (.markup m) => [contentX (D := D) (.markup m)]
+      | _ => []) d.extensions
 
 /-- `<datamodel>`, omitted when there is no data. -/
 def datamodelX (ds : List (DataDecl D)) : List XmlTree :=

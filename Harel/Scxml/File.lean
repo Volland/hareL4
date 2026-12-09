@@ -110,6 +110,7 @@ def locT : Lean.Expr := mkApp (mkConst ``Datamodel.Loc) (ReflectDm.dm D)
 def content : Content D → Lean.Expr
   | .expr e => ctor (D := D) ``Content.expr #[R.expr e]
   | .text s => ctor (D := D) ``Content.text #[toExpr s]
+  | .markup m => ctor (D := D) ``Content.markup #[xnodes m]
 
 /-- `<param>`. -/
 def param (p : Param D) : Lean.Expr :=
@@ -130,7 +131,7 @@ mutual
 def action : Action D → Lean.Expr
   | .raise e => ctor (D := D) ``Action.raise #[toExpr e]
   | .log l e => ctor (D := D) ``Action.log #[opt strT toExpr l, opt (exprT (D := D)) R.expr e]
-  | .assign l e => ctor (D := D) ``Action.assign #[R.loc l, R.expr e]
+  | .assign l c => ctor (D := D) ``Action.assign #[R.loc l, content c]
   | .script e => ctor (D := D) ``Action.script #[R.expr e]
   | .cond cs => ctor (D := D) ``Action.cond #[clauses cs]
   | .foreach a i x b => ctor (D := D) ``Action.foreach #[R.expr a, R.loc i, opt (locT (D := D)) R.loc x, actions b]

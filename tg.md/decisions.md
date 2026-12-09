@@ -694,8 +694,24 @@ The checks run after the payload is evaluated, which is the order vertep's Rust 
 
 <option id="erratum-each" outcome="rejected">
 
-Record each remaining difference as an erratum. Most of them are features of the native system (inline child documents, host-loaded `src`, `error.communication`) that M3 delivers, so they are not semantic disagreements.
+Record each remaining difference as an erratum. They are documents vertep rejects, or features of the native system (host-loaded `src`, `error.communication`) that M3 delivers, so they are not semantic disagreements.
 
 </option>
 
-The check fails when a document outside the baseline does not agree, or when a listed document's outcome changes. A fix must therefore also remove its baseline line. The differential found eleven hareL4 defects, all fixed in change `m2-irp-differential`. `docs/harel-oracle.md` lists the categories.
+The check fails when a document outside the baseline does not agree, or when a listed document's outcome changes. A fix must therefore also remove its baseline line. The differential found eleven hareL4 defects, all fixed in change `m2-irp-differential`. Change `m2-inline-markup` then added markup values ([[decisions#Markup values kept as XML fragments]]), which took agreement from 289 to 356 of 405. `docs/harel-oracle.md` lists the categories.
+
+## Markup values kept as XML fragments
+
+Markup inside `<content>`, `<data>` and `<assign>` is kept in the chart IR as XML fragments (`Content.markup`). The datamodel gets it as text, and an inline child document is passed on to `<invoke>` unevaluated.
+
+- motivated_by:: [[constraints#W3C SCXML Recommendation]] {weight: primary, since: "2026-12-09"}
+- motivated_by:: [[decisions#Whole-suite differential with a baseline]] {weight: secondary}
+- part_of:: [[capabilities#SCXML format]]
+
+<option id="markup-as-text" outcome="rejected">
+
+Store markup as an escaped string in `Content.text`. Export would then write it as escaped text, so a printed chart would no longer hold its inline child documents as XML that other tools can read.
+
+</option>
+
+`Harel.Core` already had `XNode` for foreign extensions, so no XML type crosses the layering. The text written for the datamodel declares a namespace only where it changes, which matches what vertep reads from the source. `parse_print` still holds: `ContentOk` asks markup to contain an element and be well-formed XML.

@@ -35,7 +35,7 @@ Exit: `Harel.Scxml.parse_print` is proven and every IRP null-datamodel chart par
 
 The Tape datamodel and `harel-oracle`, with vertep exporting SCXML and records for it; this is the first vertep migration checkpoint.
 
-Exit: hareL4 under `appendixD` agrees with vertep's Rust core on vertep's trace corpus, every difference resolved or recorded as an erratum. OpenSpec changes `m2-tape-differential` and `m2-irp-differential` (delivered). Over vertep's whole recorded IRP suite, 289 of 405 documents agree. The rest are in a baseline by category, mostly M3 features ([[decisions#Whole-suite differential with a baseline]]).
+Exit: hareL4 under `appendixD` agrees with vertep's Rust core on vertep's trace corpus, every difference resolved or recorded as an erratum. OpenSpec changes `m2-tape-differential`, `m2-irp-differential` and `m2-inline-markup` (delivered). Over vertep's whole recorded IRP suite, 356 of 405 documents agree. The other 49 are in a baseline: 32 documents vertep rejects and 17 that need M3 ([[decisions#Whole-suite differential with a baseline]]).
 
 ## M3 Native, system and IRP
 

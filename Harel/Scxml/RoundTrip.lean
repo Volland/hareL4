@@ -443,22 +443,6 @@ theorem optL_print (i : Nat) (o : Option D.Loc) : optL i (o.map pL) = .ok o := b
 
 /-! ## Leaves -/
 
-theorem content_rt (c : Content D) (i : Nat) : onElem elabContent (contentX c, i) = .ok c := by
-  cases c with
-  | expr e =>
-    obtain ⟨L, hL, hp⟩ := partsOf_plain i [sAttr "expr" (pE e)] "" [] (by simp [sAttr]) (by simp)
-    simp only [textKid_empty, List.nil_append] at hp
-    simp only [contentX, el, onElem, elabContent, hp]
-    rw [check_ok _ _ _ _ _ _ _ _ _ (by simp [sAttr]) (fun _ => names_of hL (by simp)) (by simp)]
-    simp [Parts.get, lookup_single, pe_print]
-    rfl
-  | text t =>
-    obtain ⟨L, hL, hp⟩ := partsOf_plain i [] t [] (by simp) (by simp)
-    simp only [List.append_nil] at hp
-    simp only [contentX, el, onElem, elabContent, hp]
-    rw [check_ok _ _ _ _ _ _ _ _ _ (by simp) (fun _ => names_of hL (by simp)) (by simp)]
-    simp [Parts.get, pairs]
-    rfl
 
 /-! ## Attribute segments -/
 
@@ -656,10 +640,44 @@ def IdTxt : IdSpec D → Prop
   | .lit s => Txt s
   | .loc l => Txt (pL l)
 
-/-- A `<content>` that can be written. -/
+
+/-- A `<content>` that can be written: inline markup holds an element and is well-formed XML. -/
 def ContentOk : Content D → Prop
   | .expr e => Txt (pE e)
   | .text s => Txt s
+  | .markup m => m.any XNode.isElem = true ∧ Harel.Xml.WFNode (el "content" [] (toXmlList m))
+
+omit [DmCodec D] [LawfulDmCodec D] in
+theorem any_isElement_toXmlList : (m : List XNode) → (toXmlList m).any isElement = m.any XNode.isElem
+  | [] => rfl
+  | x :: xs => by
+    cases x <;> simp [toXmlList, toXml, isElement, XNode.isElem, any_isElement_toXmlList xs]
+
+omit [DmCodec D] [LawfulDmCodec D] in
+theorem textKid_any (t : String) : (textKid t).any isElement = false := by
+  unfold textKid; split <;> rfl
+
+theorem content_rt (c : Content D) (hc : ContentOk c) (i : Nat) :
+    onElem elabContent (contentX c, i) = .ok c := by
+  cases c with
+  | expr e =>
+    obtain ⟨L, hL, hp⟩ := partsOf_plain i [sAttr "expr" (pE e)] "" [] (by simp [sAttr]) (by simp)
+    simp only [textKid_empty, List.nil_append] at hp
+    simp only [contentX, el, onElem, elabContent, hp]
+    rw [check_ok _ _ _ _ _ _ _ _ _ (by simp [sAttr]) (fun _ => names_of hL (by simp)) (by simp)]
+    simp [Parts.get, lookup_single, pe_print]
+    rfl
+  | text t =>
+    obtain ⟨L, hL, hp⟩ := partsOf_plain i [] t [] (by simp) (by simp)
+    simp only [List.append_nil] at hp
+    simp only [contentX, el, onElem, elabContent, hp, textKid_any]
+    rw [check_ok _ _ _ _ _ _ _ _ _ (by simp) (fun _ => names_of hL (by simp)) (by simp)]
+    simp [Parts.get, pairs]
+    rfl
+  | markup m =>
+    have hm : (toXmlList m).any isElement = true := by rw [any_isElement_toXmlList]; exact hc.1
+    simp only [contentX, el, onElem, elabContent, hm, ofXmlList_toXmlList]
+    rfl
 
 /-- Conditions under which a `<param>` can be written. -/
 structure ParamOk (p : Param D) : Prop where
@@ -733,9 +751,10 @@ theorem params_rt (L : List (XmlTree × Nat)) (ps : List (Param D)) (hps : ∀ p
   have := mapM_fst L ps paramX (onElem elabParam) id hL (fun p hp i => param_rt p (hps p hp) i)
   simpa using this
 
-theorem contents_rt (L : List (XmlTree × Nat)) (o : Option (Content D))
+theorem contents_rt (L : List (XmlTree × Nat)) (o : Option (Content D)) (ho : ∀ c ∈ o, ContentOk c)
     (hL : L.map Prod.fst = o.toList.map contentX) : optOne (onElem elabContent) L = .ok o := by
-  have := optOne_fst L o contentX (onElem elabContent) id hL (fun c _ i => content_rt c i)
+  have := optOne_fst L o contentX (onElem elabContent) id hL
+    (fun c hc i => content_rt c (ho c hc) i)
   simpa using this
 
 set_option linter.unusedSimpArgs false in
@@ -789,7 +808,7 @@ theorem send_rt (s : Send D) (hs : SendOk s) (i : Nat) : onElem elabSend (sendX 
     params_rt _ params hs.params (by
       rw [named_fst, hL]; simp [List.filter_map, Function.comp_def, nameOf_paramX, nameOf_contentX, filter_tt,
         filter_ff]),
-    contents_rt _ content (by
+    contents_rt _ content hs.content (by
       rw [named_fst, hL]; simp [List.filter_map, Function.comp_def, nameOf_paramX, nameOf_contentX, filter_tt,
         filter_ff])]
   rfl
@@ -801,7 +820,10 @@ mutual
 def ActionOk : Action D → Prop
   | .raise e => Txt e
   | .log l e => (∀ s ∈ l, Txt s) ∧ (∀ x ∈ e, Txt (pE x))
-  | .assign l e => Txt (pL l) ∧ Txt (pE e)
+  | .assign l (.expr e) => Txt (pL l) ∧ Txt (pE e)
+  | .assign l (.text s) => Txt (pL l) ∧ Txt s ∧ s.toList.all Harel.Xml.isWs = false
+  | .assign l (.markup m) => Txt (pL l) ∧ m.any XNode.isElem = true ∧
+      Harel.Xml.WFNode (el "assign" [sAttr "location" (pL l)] (toXmlList m))
   | .script e => Txt (pE e)
   | .cond [] => False
   | .cond (.mk g b :: cs) => (∀ x ∈ g, Txt (pE x)) ∧ ActionsOk b ∧ ClausesOk cs
@@ -853,6 +875,7 @@ theorem actionX_elem (a : Action D) (h : ActionOk a) : IsElem (actionX a) ∧ �
     | nil => exact absurd h id
     | cons c cs => obtain ⟨g, b⟩ := c; exact ⟨⟨_, _, _, _, rfl⟩, fun i => by simp [actionX, el, isMarker]⟩
   | send s => exact ⟨⟨_, _, _, _, rfl⟩, fun i => by simp [actionX, sendX, node, el, isMarker]⟩
+  | assign l v => cases v <;> exact ⟨⟨_, _, _, _, rfl⟩, fun i => by simp [actionX, el, isMarker]⟩
   | _ => exact ⟨⟨_, _, _, _, rfl⟩, fun i => by simp [actionX, el, isMarker]⟩
 
 omit [LawfulDmCodec D] in
@@ -943,13 +966,32 @@ theorem action_rt : (a : Action D) → ActionOk a → ∀ n i, count (actionX a)
       (fun _ => names_of hL (by simp)) (by simp)]
     simp [Parts.get, pairs_append, lookup_append, lookup_optA, optE_print, bind, Except.bind, pure,
       Except.pure]
-  | .assign l e, _, n + 1, i, _ => by
+  | .assign l (.expr e), _, n + 1, i, _ => by
     obtain ⟨L, hL, hp⟩ := partsOf_plain i [sAttr "location" (pL l), sAttr "expr" (pE e)] "" []
       (by simp [sAttr]) (by simp)
     simp only [textKid_empty, List.nil_append] at hp
-    simp only [actionX, el, elabAction, hp]
-    rw [check_ok _ _ _ _ _ _ _ _ _ (by simp [sAttr]) (fun _ => names_of hL (by simp)) (by simp)]
+    simp only [actionX, el, elabAction, hp, List.any_nil, Bool.false_eq_true, ite_false]
+    rw [check_ok [sAttr "location" (pL l), sAttr "expr" (pE e)] L "" [] i ["location", "expr"] [] true false
+      (by simp [sAttr]) (fun _ => names_of hL (by simp)) (by simp)]
     simp [Parts.req, Parts.get, pairs, sAttr, pe_print, pl_print, List.lookup, bind, Except.bind,
+      pure, Except.pure]
+  | .assign l (.text s), h, n + 1, i, _ => by
+    obtain ⟨L, hL, hp⟩ := partsOf_plain i [sAttr "location" (pL l)] s [] (by simp [sAttr]) (by simp)
+    simp only [List.append_nil] at hp
+    simp only [actionX, el, elabAction, hp, textKid_any, Bool.false_eq_true, ite_false]
+    rw [check_ok [sAttr "location" (pL l)] L s [] i ["location", "expr"] [] true false
+      (by simp [sAttr]) (fun _ => names_of hL (by simp)) (by simp)]
+    simp [Parts.req, Parts.get, pairs, sAttr, pl_print, List.lookup, bind, Except.bind,
+      pure, Except.pure, h.2.2]
+  | .assign l (.markup m), h, n + 1, i, _ => by
+    have hm : (toXmlList m).any isElement = true := by rw [any_isElement_toXmlList]; exact h.2.1
+    obtain ⟨L, hL, hp⟩ := partsOf_plain i [sAttr "location" (pL l)] "" [] (by simp [sAttr]) (by simp)
+    simp only [textKid_empty, List.append_nil] at hp
+    simp only [actionX, el, elabAction, hm, ofXmlList_toXmlList, bne_self_eq_false, Bool.false_eq_true,
+      ite_false, ite_true, hp]
+    rw [check_ok [sAttr "location" (pL l)] L "" [] i ["location"] [] false false
+      (by simp [sAttr]) (fun _ => names_of hL (by simp)) (by simp)]
+    simp [Parts.req, Parts.get, pairs, sAttr, pl_print, List.lookup, bind, Except.bind,
       pure, Except.pure]
   | .script e, _, n + 1, i, _ => by
     obtain ⟨L, hL, hp⟩ := partsOf_plain i [] (pE e) [] (by simp) (by simp)
@@ -1133,7 +1175,10 @@ structure DataOk (d : DataDecl D) : Prop where
     | none => True
     | some (.text s) => s ≠ "" ∧ Txt s
     | some (.expr e) => Txt (pE e)
-  exts : ExtsOk (match d.content with | some (.expr _) => 1 | _ => 0) d.extensions
+    | some (.markup m) => ContentOk (D := D) (.markup m)
+  exts : ExtsOk (match d.content with | some (.expr _) => 1 | some (.markup _) => 1 | _ => 0) d.extensions
+  /-- No extension is in no namespace: such elements would read back as a markup value. -/
+  extNs : ∀ x ∈ d.extensions, x.ns ≠ ""
 
 set_option linter.unusedSimpArgs false in
 theorem data_rt (d : DataDecl D) (hd : DataOk d) (i : Nat) : onElem elabData (dataX d, i) = .ok d := by
@@ -1146,9 +1191,11 @@ theorem data_rt (d : DataDecl D) (hd : DataOk d) (i : Nat) : onElem elabData (da
     exact ((sub_sAttr _ _).append (sub_optA _ _)).append (sub_optA _ _)
   have hx := hd.exts
   have hc := hd.content
-  rcases content with _ | (e | s)
+  have hne : xs.any (fun x => x.ns == "") = false := by
+    simp only [List.any_eq_false, beq_iff_eq]; exact hd.extNs
+  rcases content with _ | (e | s | m)
   · obtain ⟨L, hL, hp⟩ := partsOf_eq i _ "" [] xs hA (by simp) (by simpa using hx)
-    simp only [dataX, node, el, onElem, elabData, hp]
+    simp only [dataX, node, el, onElem, elabData, hp, hne]
     rw [check_ok _ _ _ _ _ _ _ _ _ (allowed_of_sub hS) (fun _ => names_of hL (by simp)) (by simp)]
     simp [named, hL, Parts.get, Parts.req, pairs_append, lookup_append, pairs_cons, lookup_optA,
       lookup_optA_ne, optE_print, List.lookup, sAttr, bind, Except.bind, pure, Except.pure]
@@ -1156,26 +1203,41 @@ theorem data_rt (d : DataDecl D) (hd : DataOk d) (i : Nat) : onElem elabData (da
     subst this; simp [List.filter, bind, Except.bind, pure, Except.pure]
   · obtain ⟨L, hL, hp⟩ := partsOf_eq i _ "" [contentX (.expr e)] xs hA
       (fun k hk => by simp at hk; subst hk; exact isScx_contentX _) (by simpa using hx)
-    simp only [dataX, node, el, onElem, elabData, hp]
+    simp only [dataX, node, el, onElem, elabData, hp, hne]
     rw [check_ok _ _ _ _ _ _ _ _ _ (allowed_of_sub hS) (fun _ => names_of hL (by simp [nameOf_contentX]))
       (by simp)]
     match L, hL with
     | [(k, j)], hL =>
       simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hL
       subst hL
-      have := content_rt (.expr e) j
+      have := content_rt (.expr e) hc j
       simp only [contentX, el, onElem, sAttr] at this
       simp [contentX, el, nameOf, this, named, nameOf_contentX, List.filter, this, Parts.get, Parts.req, pairs_append,
         lookup_append, pairs_cons, lookup_optA, lookup_optA_ne, optE_print, List.lookup, sAttr, bind,
         Except.bind, pure, Except.pure]
       rfl
   · obtain ⟨L, hL, hp⟩ := partsOf_eq i _ s [] xs hA (by simp) (by simpa using hx)
-    simp only [dataX, node, el, onElem, elabData, hp]
+    simp only [dataX, node, el, onElem, elabData, hp, hne]
     rw [check_ok _ _ _ _ _ _ _ _ _ (allowed_of_sub hS) (fun _ => names_of hL (by simp)) (by simp)]
     have : L = [] := by simpa using hL
     subst this
     simp [named, List.filter, hc.1, Parts.get, Parts.req, pairs_append, lookup_append, pairs_cons,
       lookup_optA, lookup_optA_ne, optE_print, List.lookup, sAttr, bind, Except.bind, pure, Except.pure]
+  · obtain ⟨L, hL, hp⟩ := partsOf_eq i _ "" [contentX (D := D) (.markup m)] xs hA
+      (fun k hk => by simp at hk; subst hk; exact isScx_contentX (D := D) _) (by simpa using hx)
+    simp only [dataX, node, el, onElem, elabData, hp, hne]
+    rw [check_ok _ _ _ _ _ _ _ _ _ (allowed_of_sub hS) (fun _ => names_of hL (by simp [nameOf_contentX]))
+      (by simp)]
+    match L, hL with
+    | [(k, j)], hL =>
+      simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hL
+      subst hL
+      have := content_rt (.markup m) hc j
+      simp only [contentX, el, onElem, sAttr] at this
+      simp [contentX, el, nameOf, this, named, nameOf_contentX, List.filter, this, Parts.get, Parts.req, pairs_append,
+        lookup_append, pairs_cons, lookup_optA, lookup_optA_ne, optE_print, List.lookup, sAttr, bind,
+        Except.bind, pure, Except.pure]
+      rfl
 
 theorem nameOf_el (n : String) (A : List Attr) (K : List XmlTree) : nameOf (el n A K) = n := rfl
 
@@ -1226,7 +1288,7 @@ theorem donedata_rt (d : DoneData D) (hd : DoneDataOk d) (i : Nat) :
     rcases List.mem_append.1 hk with h | h
     · obtain ⟨c, -, rfl⟩ := List.mem_map.1 h; simp [nameOf_contentX]
     · obtain ⟨p, -, rfl⟩ := List.mem_map.1 h; simp [nameOf_paramX])) (by simp)]
-  have hc := contents_rt (named "content" L) content (by
+  have hc := contents_rt (named "content" L) content hd.content (by
     rw [named_fst, hL]; simp [List.filter_map, Function.comp_def, nameOf_paramX, nameOf_contentX,
       filter_tt, filter_ff])
   have hps := params_rt (named "param" L) params hd.params (by
@@ -1324,7 +1386,7 @@ theorem invoke_rt (v : Invoke D) (hv : InvokeOk v) (n i : Nat)
     rw [named_fst, hL]; simp only [invokeK]
     split <;> simp [List.filter_map, Function.comp_def, nameOf_paramX, nameOf_contentX, filter_tt,
       filter_ff, nameOf_el])
-  have hcs := contents_rt (named "content" L) content (by
+  have hcs := contents_rt (named "content" L) content hv.content (by
     rw [named_fst, hL]; simp only [invokeK]
     split <;> simp [List.filter_map, Function.comp_def, nameOf_paramX, nameOf_contentX, filter_tt,
       filter_ff, nameOf_el])
@@ -2117,6 +2179,7 @@ theorem content_good (c : Content D) (h : ContentOk c) : Good (contentX c) := by
       (vals_sAttr h) (by simp)
   | text s =>
     exact good_elT "content" [] [] s (by decide) (by decide) (by simp [NoNs]) (by simp [aNames]) vals_nil h
+  | markup m => exact ⟨⟨_, _, _, _, rfl⟩, h.2⟩
 
 omit [LawfulDmCodec D] in
 theorem param_good (q : Param D) (h : ParamOk q) : Good (paramX q) := by
@@ -2166,9 +2229,13 @@ theorem action_good : (a : Action D) → ActionOk a → Good (actionX a)
     good_el "log" ["label", "expr"] _ [] (by decide) (by decide) (noNs_append (noNs_optA _ _) (noNs_optA _ _))
       (by rw [aNames_append]; exact (sub_optA _ _).append (sub_optA _ _))
       (vals_append (vals_optA _ h.1) (vals_optA _ (opt_txt h.2))) (by simp)
-  | .assign l e, h =>
+  | .assign l (.expr e), h =>
     good_el "assign" ["location", "expr"] _ [] (by decide) (by decide) (by simp [NoNs, sAttr])
       (by simp [aNames, sAttr]) (vals_two h.1 h.2) (by simp)
+  | .assign l (.text s), h =>
+    good_elT "assign" ["location"] _ s (by decide) (by decide) (by simp [NoNs, sAttr])
+      (by simp [aNames, sAttr]) (by simp only [sAttr, List.mem_singleton, forall_eq]; exact h.1) h.2.1
+  | .assign l (.markup m), h => ⟨⟨_, _, _, _, rfl⟩, h.2.2⟩
   | .script e, h =>
     good_elT "script" [] [] (pE e) (by decide) (by decide) (by simp [NoNs]) (by simp [aNames]) vals_nil h
   | .cond [], h => absurd h id
@@ -2247,13 +2314,15 @@ theorem data_good (d : DataDecl D) (h : DataOk d) : Good (dataX d) := by
     exact vals_append (vals_append (vals_sAttr h.id) (vals_optA _ (opt_txt h.expr))) (vals_optA _ h.src)
   have hc := h.content
   have hx := h.exts
-  rcases content with _ | (e | t)
+  rcases content with _ | (e | t | m)
   · exact good_nodeN "data" ["id", "expr", "src"] _ "" [] xs 0 (by decide) (by decide) hA hS hV txt_empty
       (by simp) hx
   · exact good_nodeN "data" ["id", "expr", "src"] _ "" [contentX (.expr e)] xs 1 (by decide) (by decide) hA hS
       hV txt_empty (by intro k hk; simp at hk; subst hk; exact content_good _ hc) hx
   · exact good_nodeN "data" ["id", "expr", "src"] _ t [] xs 0 (by decide) (by decide) hA hS hV hc.2
       (by simp) hx
+  · exact good_nodeN "data" ["id", "expr", "src"] _ "" [contentX (.markup m)] xs 1 (by decide) (by decide) hA hS
+      hV txt_empty (by intro k hk; simp at hk; subst hk; exact content_good _ hc) hx
 
 omit [LawfulDmCodec D] in
 theorem datamodel_good (ds : List (DataDecl D)) (h : ∀ d ∈ ds, DataOk d) : ∀ t ∈ datamodelX ds, Good t := by

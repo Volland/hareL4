@@ -84,12 +84,15 @@ def effectJson (sid : String) (stateOf : String → Json) : Effect TVal → Json
       ("type_", type.getD scxmlProcessor),
       ("delay_ms", delay)])]
   | .cancel sid => Json.mkObj [("Cancel", Json.mkObj [("sendid", sid)])]
-  | .invoke id type src data auto =>
-    Json.mkObj [("Invoke", Json.mkObj [("invokeid", id), ("state", stateOf id), ("type_", optJson type),
-      ("src", optJson src), ("content", .null), ("params", valueJson (data.getD .undefined)),
+  | .invoke id type src data content auto =>
+    Json.mkObj [("Invoke", Json.mkObj [("invokeid", id), ("state", stateOf id),
+      ("type_", type.getD "http://www.w3.org/TR/scxml/"),
+      ("src", optJson src), ("content", (content.map valueJson).getD .null),
+      ("params", valueJson (data.getD .undefined)),
       ("autoforward", auto)])]
   | .uninvoke id => Json.mkObj [("CancelInvoke", Json.mkObj [("invokeid", id)])]
-  | .forward id ev => Json.mkObj [("Forward", Json.mkObj [("invokeid", id), ("event", eventJson ev)])]
+  | .forward id ev => Json.mkObj [("Forward", Json.mkObj [("invokeid", id),
+      ("event", (eventJson ev).setObjVal! "originverified" false)])]
 
 def isDone {n : Nat} (s : Snapshot (Tape lang) n) : Bool :=
   match s.status with

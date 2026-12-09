@@ -74,7 +74,7 @@ def failingGuard : WFChart Toy := ⟨{ states := [
 def failingAssign : WFChart Toy := ⟨{ states := [
   atomic "a" [{ events := ["go"], targets := ["b"] }],
   atomic "b" [{ events := ["error.execution"], targets := ["err"] }]
-    [[.log (some "1") none, .assign "nowhere" (.val true), .log (some "3") none]],
+    [[.log (some "1") none, .assign "nowhere" (.expr (.val true)), .log (some "3") none]],
   atomic "err"] }, by decide⟩
 
 -- @tg: verifies:: [[openspec:datamodel#Errors Become Events#Failing assignment]]

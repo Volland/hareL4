@@ -189,13 +189,18 @@ def runDone (ctx : Ctx) (id : String) (dd : Option (DoneData D)) (st : ExState D
   | (.error e, st') => (st'.raiseError e).enqueue (ev none)
 
 /-- Evaluate and start an invocation. -/
+-- @tg: implements:: [[openspec:step-semantics#Inline Child Documents]]
 def evalInvoke (ctx : Ctx) (inv : Invoke D) (s : String) :
-    EM D (String × Option String × Option String × Option D.Val) := do
+    EM D (String × Option String × Option String × Option D.Val × Option D.Val) := do
   let type ← evalOpt ctx inv.type
   let src ← evalOpt ctx inv.src
   let (id, _) ← evalIdSpec ctx (freshInvokeId s) inv.id
-  let data ← evalPayload ctx inv.namelist inv.params inv.content
-  return (id, type, src, data)
+  let data ← evalPayload ctx inv.namelist inv.params none
+  let content ← match inv.content with
+    | none => pure none
+    | some (.markup m) => pure (some (D.ofString (markupText m)))
+    | some ct => some <$> evalContent ctx ct
+  return (id, type, src, data, content)
 
 /-- Run one instruction. -/
 def runInstr (c : WFChart D) (m : Mach D c.n) : Instr D c.n → Mach D c.n
@@ -209,8 +214,8 @@ def runInstr (c : WFChart D) (m : Mach D c.n) : Instr D c.n → Mach D c.n
     ⟨{ m.snap with invocations := keep }, m.effs ++ gone.map (fun i => .uninvoke i.invokeid)⟩
   | .invoke cfg s k inv =>
     match EM.run (evalInvoke (ctxOf c cfg) inv (c.state s).id) m.ex with
-    | (.ok (id, type, src, data), st') =>
-      let m' := m.withEx (st'.emit (.invoke id type src data inv.autoforward))
+    | (.ok (id, type, src, data, content), st') =>
+      let m' := m.withEx (st'.emit (.invoke id type src data content inv.autoforward))
       { m' with snap := { m'.snap with invocations := m'.snap.invocations ++ [⟨id, s, k, inv.autoforward⟩] } }
     | (.error e, st') => m.withEx (st'.raiseError e)
 

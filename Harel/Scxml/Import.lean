@@ -77,6 +77,11 @@ def nameOf : XmlTree → String
   | .elem _ name _ _ => name
   | .text _ => ""
 
+/-- Whether a tree is an element. -/
+def isElement : XmlTree → Bool
+  | .elem .. => true
+  | .text _ => false
+
 /-- The children with a given name. -/
 def named (n : String) (ks : List (XmlTree × Nat)) : List (XmlTree × Nat) :=
   ks.filter fun k => nameOf k.1 == n
@@ -161,7 +166,12 @@ def optOne {α : Type} (f : XmlTree × Nat → Imp α) : List (XmlTree × Nat) �
   | _ :: k :: _ => err k.2 "only one such element is allowed"
 
 /-- `<content>`. -/
+-- @tg: implements:: [[openspec:scxml-format#Inline Markup Content]]
 def elabContent (i : Nat) (attrs : List Attr) (kids : List XmlTree) : Imp (Content D) := do
+  if kids.any isElement then
+    if attrs.isEmpty then .ok (.markup (ofXmlList kids))
+    else err i "<content> holding markup takes no attributes"
+  else
   let p := partsOf i attrs kids
   p.check i ["expr"] [] (text := true)
   if !p.exts.isEmpty then err i "foreign markup is not allowed in <content>"
@@ -235,9 +245,22 @@ def elabAction : Nat → XmlTree × Nat → Imp (Action D)
       | "log" => do
         p.check i ["label", "expr"] []
         return .log (p.get "label") (← optE i (p.get "expr"))
-      | "assign" => do
-        p.check i ["location", "expr"] []
-        return .assign (← pl i (← p.req i "location")) (← pe i (← p.req i "expr"))
+      | "assign" =>
+        -- The value is `expr`, or the children: markup when one is an element, else text.
+        if kids.any isElement then do
+          let q := partsOf i attrs []
+          q.check i ["location"] []
+          return .assign (← pl i (← q.req i "location")) (.markup (ofXmlList kids))
+        else do
+          p.check i ["location", "expr"] [] (text := true)
+          let l ← pl i (← p.req i "location")
+          match p.get "expr" with
+          | some e =>
+            if p.text.toList.all Harel.Xml.isWs then return .assign l (.expr (← pe i e))
+            else err i "<assign> has both 'expr' and children"
+          | none =>
+            if p.text.toList.all Harel.Xml.isWs then err i "<assign> needs 'expr' or children"
+            else return .assign l (.text p.text)
       | "script" => do
         p.check i [] [] (text := true)
         if !p.exts.isEmpty then err i "foreign markup is not allowed in <script>"
@@ -290,6 +313,10 @@ def elabTransition (n i : Nat) (attrs : List Attr) (kids : List XmlTree) :
 def elabData (i : Nat) (attrs : List Attr) (kids : List XmlTree) : Imp (DataDecl D) := do
   let p := partsOf i attrs kids
   p.check i ["id", "expr", "src"] ["content"] (text := true)
+  -- Elements in no namespace make the children a markup value (W3C SCXML 5.3).
+  if p.exts.any (·.ns == "") then
+    return ⟨← p.req i "id", ← optE i (p.get "expr"), p.get "src", some (.markup (ofXmlList kids)),
+      p.exts.filter (·.ns != "")⟩
   let content ← match named "content" p.kids with
     | [] => .ok (if p.text.isEmpty then none else some (.text p.text))
     | [k] =>

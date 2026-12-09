@@ -179,7 +179,7 @@ def cartStart : Option (Snapshot Pay cart.n) :=
 
 /-- `<assign>` to an undeclared location raises `error.execution`. -/
 def assigning : WFChart Pay := ⟨{ states := [
-  atomic "a" [{ events := ["go"], targets := ["b"], body := [.assign "nowhere" ()] }],
+  atomic "a" [{ events := ["go"], targets := ["b"], body := [.assign "nowhere" (.expr ())] }],
   atomic "b" [{ events := ["error.execution"], targets := ["err"] }],
   atomic "err"] }, by decide⟩
 
@@ -268,5 +268,20 @@ def doneA : Event Null.Val := { name := "done.invoke.a.1", type := .external, in
 -- @tg: verifies:: [[openspec:step-semantics#Finished Invocations#Done invocation is not cancelled]]
 #guard (runOn .prose invoking [doneA]).map (fun r => (r.1, uninvokes r.2)) == some (["", "b"], [])
 #guard (runOn .prose invoking [ext "leave"]).map (fun r => (r.1, uninvokes r.2)) == some (["", "b"], ["a.1"])
+
+def forwarding : WFChart Null := ⟨{ states := [
+  .mk "a" .state none [{ events := ["leave"], targets := ["b"] }] [] [] [] []
+    [{ type := some (.lit "scxml"), autoforward := true }] none [],
+  atomic "b"] }, by decide⟩
+
+/-- The `forward` effects' event names. -/
+def forwards {V : Type} : List (Effect V) → List String
+  | [] => []
+  | .forward _ e :: r => e.name :: forwards r
+  | _ :: r => forwards r
+
+-- An autoforwarding invocation gets external events, but not the one reporting it finished.
+-- @tg: verifies:: [[openspec:step-semantics#Finished Invocations#Finished invocation is not forwarded to]]
+#guard (runOn .prose forwarding [ext "ping", doneA]).map (fun r => forwards r.2) == some ["ping"]
 
 end StepSemanticsTests

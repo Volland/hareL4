@@ -87,11 +87,14 @@ def latch (s : Store) (f : Fault) : Store :=
 
 end Store
 
-/-- Whether entry request `e` answers request `r`: they are equal, or `r` reads a location and `e`
-evaluates the same text as an expression (engines that read locations by evaluating them). -/
+/-- Whether entry request `e` answers request `r`: they are equal; or `r` reads a location and `e`
+evaluates the same text as an expression (engines that read locations by evaluating them); or `r`
+assigns a value and `e` initialises the same location with it (engines that record `<data>`
+initialisation and assignment alike). -/
 def Req.answers (e r : Req) : Bool :=
   e == r || match e, r with
     | .expr x, .read y => x == y
+    | .declare x (some v), .assign y w => x == y && v == w
     | _, _ => false
 
 /-- Run request `r` against the tape and read its answer with `f`. A matching entry is consumed;

@@ -41,7 +41,7 @@ def guarded : String :=
 -- @tg: verifies:: [[openspec:scxml-format#Datamodel Selection On Import#ECMAScript chart into Tape]]
 #guard match Harel.Scxml.parse (D := Tape "ecmascript") guarded with
   | .ok c => match (c.states.head?.map (·.onentry) : Option (List (List (Action (Tape "ecmascript"))))) with
-    | some [[Action.cond [Clause.mk (some g) [Action.assign l e]]]] =>
+    | some [[Action.cond [Clause.mk (some g) [Action.assign l (.expr e)]]]] =>
       (show String from g) == "x > 0" && (show String from l) == "y" && (show String from e) == "1"
     | _ => false
   | .error _ => false
@@ -120,5 +120,33 @@ def errSend : Event TVal :=
     "type=\"http://example.org/other\"/></onentry>" ++
     "<transition event=\"error.execution\" target=\"b\"/></state><state id=\"b\"/>"))
   [⟨.assign "v" (.str "send.1"), .unit⟩, ⟨.event errSend, .unit⟩]) ["", "b"] 2
+
+-- Inline markup is evaluated as its text; an inline child document of `<invoke>` is passed on
+-- unevaluated as the effect's content.
+-- @tg: verifies:: [[openspec:datamodel#Datamodel Interface#Markup content is text]]
+#guard okWith (startWith (doc ("<state id=\"a\"><onentry><send event=\"t\"><content>" ++
+    "<b xmlns=\"\" k=\"1\"/></content></send></onentry></state>"))
+  [⟨.content "<b xmlns=\"\" k=\"1\"/>", .value (.str "b")⟩]) ["", "a"] 1
+#guard okWith (startWith (doc ("<datamodel><data id=\"v\">\n <b xmlns=\"\"/> </data></datamodel><state id=\"s\"/>"))
+  [⟨.declare "v" none, .unit⟩, ⟨.content "<b xmlns=\"\"/>", .value (.str "b")⟩,
+   ⟨.declare "v" (some (.str "b")), .unit⟩]) ["", "s"] 3
+
+-- @tg: verifies:: [[openspec:step-semantics#Assign From Children#Assign text and markup]]
+#guard okWith (startWith (doc ("<state id=\"a\"><onentry><assign location=\"v\">123</assign>" ++
+    "<assign location=\"w\"><scxml version=\"1.0\"><final/></scxml></assign></onentry></state>"))
+  [⟨.content "123", .value (.num 123 0)⟩, ⟨.assign "v" (.num 123 0), .unit⟩,
+   ⟨.content "<scxml version=\"1.0\"><final/></scxml>", .value (.str "doc")⟩,
+   ⟨.assign "w" (.str "doc"), .unit⟩]) ["", "a"] 4
+
+/-- The content values of the `invoke` effects of a session started with no tape. -/
+def invokeContents (s : String) : Option (List (Option TVal)) :=
+  (chartOf s).bind fun c => match replayStart 100 .prose c "" [] with
+    | .ok r => some (r.effects.filterMap fun | .invoke _ _ _ _ ct _ => some ct | _ => none)
+    | .error _ => none
+
+-- @tg: verifies:: [[openspec:step-semantics#Inline Child Documents#Inline child document is invoke content]]
+#guard invokeContents (doc ("<state id=\"a\"><invoke><content><scxml version=\"1.0\">" ++
+    "<final id=\"f\"/></scxml></content></invoke></state>")) ==
+  some [some (.str "<scxml version=\"1.0\"><final id=\"f\"/></scxml>")]
 
 end TapeTests

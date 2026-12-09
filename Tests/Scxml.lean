@@ -162,4 +162,26 @@ open Lean in
     else none
   unless bad.isEmpty do throwError m!"unsafe or opaque declarations in Harel.Scxml: {bad}"
 
+/-- Inline markup in `<content>`: an inline child document of `<invoke>` and a no-namespace value
+of `<send>`. -/
+def markupDoc : String :=
+  "<scxml " ++ scxmlNsAttr ++ " datamodel=\"null\"><state id=\"a\"><onentry><send event=\"t\">" ++
+  "<content><books xmlns=\"\"><book title=\"t1\"/></books></content></send></onentry>" ++
+  "<invoke><content> <scxml version=\"1.0\"><final id=\"f\"/></scxml> </content></invoke></state></scxml>"
+
+-- @tg: verifies:: [[openspec:scxml-format#Inline Markup Content#Inline child document]]
+#guard match imp markupDoc with
+  | .ok c => match c.states with
+    | [.mk _ _ _ _ [[.send s]] _ _ _ [i] _ _] =>
+      (s.content.map fun | .markup m => markupText m | _ => "") ==
+        some "<books xmlns=\"\"><book title=\"t1\"/></books>" &&
+      (i.content.map fun | .markup m => markupText m | _ => "") ==
+        some "<scxml version=\"1.0\"><final id=\"f\"/></scxml>"
+    | _ => false
+  | .error _ => false
+-- @tg: verifies:: [[openspec:scxml-format#Inline Markup Content#Markup round trip]]
+#guard match printed markupDoc with
+  | some p => printed p == some p
+  | none => false
+
 end ScxmlTests

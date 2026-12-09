@@ -56,6 +56,7 @@ def evalParam (ctx : Ctx) (p : Param D) : EM D (String × D.Val) := do
 def evalContent (ctx : Ctx) : Content D → EM D D.Val
   | .expr e => EM.dm (D.evalExpr · ctx e)
   | .text t => EM.dm (D.evalContent · t)
+  | .markup m => EM.dm (D.evalContent · (markupText m))
 
 /-- The data of a `<send>`, `<invoke>` or `<donedata>`: its content, or its namelist and params. -/
 def evalPayload (ctx : Ctx) (namelist : List D.Loc) (params : List (Param D))
@@ -144,6 +145,7 @@ def Action.isControl : Action D → Bool
   | _ => false
 
 /-- Evaluation of an atomic action (control flow is handled by `execAct`). -/
+-- @tg: implements:: [[openspec:step-semantics#Assign From Children]]
 def evalAtomic (ctx : Ctx) : Action D → EM D Unit
   | .raise e => EM.modifyEx (·.enqueue { name := e, type := .internal })
   | .log label expr => do
@@ -151,8 +153,8 @@ def evalAtomic (ctx : Ctx) : Action D → EM D Unit
       | none => pure none
       | some e => some <$> EM.dm (D.evalExpr · ctx e)
     EM.modifyEx (·.emit (.log label v))
-  | .assign l e => do
-    let v ← EM.dm (D.evalExpr · ctx e)
+  | .assign l c => do
+    let v ← evalContent ctx c
     EM.dm (D.assign · ctx l v)
   | .script e => do let _ ← EM.dm (D.evalExpr · ctx e)
   | .send s => evalSend ctx s
