@@ -768,3 +768,29 @@ Let the system detect unreachable targets after the macrostep and queue `error.c
 
 </option>
 
+## IRP conf vocabulary translated in Lean
+
+hareL4 translates the IRP's untransformed `.txml` tests itself. The translation works on the XML tree in `Harel.Conformance.Irp`, one case per `conf:` name, and follows what each name means in the W3C's `confEcma.xsl`.
+
+- motivated_by:: [[constraints#W3C IRP test suite]] {weight: primary, since: "2026-12-09"}
+- motivated_by:: [[decisions#Native expressions keep their source]] {weight: secondary}
+- part_of:: [[capabilities#Conformance]]
+
+Native has no statements, so `<conf:script/>` (`var Var1 = 1`) becomes a `<data>` item at the top level and an `<assign>` in executable content. ECMAScript's `typeof x === 'undefined'` and truthiness tests become comparisons with `null`.
+
+- **Null datamodel:** a document written for it (test 436) runs with hareL4's Null datamodel. Its outcome is a `<log>` label, since Null has no string expressions.
+- **Outcome:** a test passes when the root session logs its `pass` outcome.
+- **Vocabulary:** `harel-irp --vocab` fails on any `conf:` name in a mandatory test that has no case.
+
+<option id="vertep-transformed" outcome="rejected">
+
+Run vertep's ECMAScript-transformed documents. Native is not ECMAScript, and the run would test a translation we do not own.
+
+</option>
+
+<option id="xslt" outcome="rejected">
+
+Write a `confNative.xsl` and transform outside Lean. That would add a tool outside core and Std to the test path.
+
+</option>
+

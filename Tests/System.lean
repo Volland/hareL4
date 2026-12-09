@@ -133,6 +133,14 @@ def waiter : String :=
       !tr.any (fun | .done 1 => true | _ => false) && tr.any (fun | .done 0 => true | _ => false)
   | _ => false
 
+-- A child that finishes drops its pending delayed sends.
+-- @tg: verifies:: [[openspec:system-layer#Ended Sessions Send Nothing#Child ends before its delayed send]]
+#guard passes ("<state id=\"s0\"><onentry><send event=\"timeout\" delay=\"1s\"/></onentry>" ++
+  "<invoke id=\"k\"><content><scxml xmlns=\"http://www.w3.org/2005/07/scxml\" datamodel=\"native\" " ++
+  "initial=\"c\"><state id=\"c\"><onentry><send event=\"childToParent\" target=\"#_parent\" " ++
+  "delay=\"500ms\"/></onentry><transition target=\"cf\"/></state><final id=\"cf\"/></scxml></content></invoke>" ++
+  "<transition event=\"childToParent\" target=\"fail\"/><transition event=\"timeout\" target=\"pass\"/></state>")
+
 -- An invoke of another type without a handler raises `error.execution`.
 -- @tg: verifies:: [[openspec:system-layer#Other Invoke Types#HTTP invoke without handler]]
 #guard passes ("<state id=\"s0\">" ++

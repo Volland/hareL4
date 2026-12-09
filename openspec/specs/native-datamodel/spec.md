@@ -77,3 +77,10 @@ Inline `<content>` and `<data>` text SHALL be the value of the text when it is a
 #### Scenario: Number and string
 - **WHEN** inline text is ` 123 `, then `\nthis  is \na string `
 - **THEN** the values are the integer 123 and the string `this is a string`
+
+### Requirement: Invoke Params Override Data
+A Native session started by `<invoke>` SHALL give each `<data>` item named by the invoke's `namelist` or `<param>` the passed value instead of its own initial value (W3C SCXML 6.4.4).
+
+#### Scenario: Param overrides data
+- **WHEN** a parent invokes a child with `<param name="Var1" expr="5"/>` and the child declares `<data id="Var1" expr="0"/>`
+- **THEN** `Var1` is 5 in the child

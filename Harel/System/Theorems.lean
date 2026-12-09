@@ -205,7 +205,8 @@ theorem good_addPending {σ : Sys D} (parent : Option Nat) (id : Option String) 
 
 theorem isLive_endOne_of_ne {σ : Sys D} {n m : Nat}
     (hm : ({ σ with sessions := σ.sessions.filter (·.num != n),
-                    pending := σ.pending.filter (·.num != n) } : Sys D).isLive m = true) :
+                    pending := σ.pending.filter (·.num != n),
+                    timers := σ.timers.filter (·.owner != n) } : Sys D).isLive m = true) :
     σ.isLive m = true ∧ m ≠ n := by
   simp only [isLive_iff, List.mem_filter, bne_iff_ne, ne_eq] at hm ⊢
   rcases hm with ⟨x, ⟨hx, hxn⟩, rfl⟩ | ⟨p, ⟨hp, hpn⟩, rfl⟩
@@ -236,12 +237,12 @@ theorem good_endOne {σ : Sys D} (n : Nat) (done : Bool) (h : Good σ) : Good (�
           have hne : n ≠ m := by omega
           simp only [beq_iff_eq, hne, ite_false, Nat.add_zero]
           exact h.endedGone m (Or.inr hm)
-      timerLt := h.timerLt
+      timerLt := fun t ht => h.timerLt t (List.mem_filter.mp ht).1
       cancelled := fun newer q older hs => by
         rcases split_cons hs with ⟨-, e, -⟩ | ⟨newer', rfl, hs'⟩
         · cases done <;> cases e
         · obtain ⟨h1, h2, h3⟩ := h.cancelled newer' q older hs'
-          refine ⟨?_, h2, h3⟩
+          refine ⟨?_, fun t ht => h2 t (List.mem_filter.mp ht).1, h3⟩
           intro hm
           rcases List.mem_cons.mp hm with e | e
           · cases done <;> cases e

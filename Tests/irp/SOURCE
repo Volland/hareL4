@@ -1,0 +1,10 @@
+W3C SCXML 1.0 Implementation Report Plan (IRP) tests, https://www.w3.org/Voice/2013/scxml-irp/
+Copyright W3C (MIT, ERCIM, Keio, Beihang). Distributed under the W3C Software and Document License,
+https://www.w3.org/copyright/software-license-2023/
+
+raw/ (the untransformed .txml tests and the files beside them) and manifest.xml are copied
+unchanged from vertep's crates/vertep-conformance/suite, which took them from
+tklab-tud/uscxml@11013b76a02d1534c7375a70f77efd2463798ddd test/w3c.
+
+hareL4 translates the conf: vocabulary to its Native datamodel itself
+(Harel/Conformance/Irp.lean); applicability.tsv says which tests apply and why the others do not.

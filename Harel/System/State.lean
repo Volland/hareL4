@@ -165,10 +165,13 @@ def addPending (σ : Sys D) (parent : Option Nat) (invokeid : Option String) (c 
   { σ with pending := σ.pending ++ [⟨σ.nextNum, parent, invokeid, c, params⟩],
            nextNum := σ.nextNum + 1 }
 
-/-- Session `n` leaves the tree, finished (`done`) or not. -/
+/-- Session `n` leaves the tree, finished (`done`) or not; its delayed sends are dropped
+(W3C SCXML 6.2.4: an ended session sends nothing). -/
+-- @tg: implements:: [[openspec:system-layer#Ended Sessions Send Nothing]]
 def endOne (σ : Sys D) (n : Nat) (done : Bool) : Sys D :=
   if σ.isLive n then
-    ({ σ with sessions := σ.sessions.filter (·.num != n), pending := σ.pending.filter (·.num != n) }).push
+    ({ σ with sessions := σ.sessions.filter (·.num != n), pending := σ.pending.filter (·.num != n),
+               timers := σ.timers.filter (·.owner != n) }).push
       (if done then .done n else .cancelled n)
   else σ
 
@@ -253,7 +256,8 @@ def doneInvoke (id : String) (data : Option D.Val) : Event D.Val :=
 /-- Whether an `<invoke>` type names SCXML (W3C SCXML 6.4.1). -/
 def scxmlInvoke : Option String → Bool
   | none => true
-  | some t => t == scxmlProcessor || t == "http://www.w3.org/TR/scxml/" || t == "scxml"
+  | some t => t == scxmlProcessor || t == "http://www.w3.org/TR/scxml/" ||
+      t == "http://www.w3.org/TR/scxml" || t == "scxml"
 
 namespace Sys
 

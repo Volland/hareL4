@@ -62,3 +62,20 @@ def harelOptions : Array LeanOption :=
 -- @tg: implements:: [[openspec:conformance#Differential Oracle]]
 lean_exe «harel-oracle» where
   root := `HarelOracle
+
+/-- The native run of the W3C IRP suite (`Tests/irp`). -/
+-- @tg: implements:: [[openspec:conformance#Native IRP Run]]
+lean_exe «harel-irp» where
+  root := `HarelIrp
+
+/-- `lake test`: the Lean test files, then the W3C IRP suite run natively (its vocabulary, then
+every applicable test). -/
+-- @tg: implements:: [[openspec:conformance#Native IRP Run]]
+@[test_driver] script test do
+  let run (cmd : String) (args : Array String) : IO UInt32 := do
+    (← IO.Process.spawn { cmd, args }).wait
+  for (cmd, args) in [("scripts/run_tests.sh", #[]), ("lake", #["build", "harel-irp"]),
+      ("lake", #["exe", "harel-irp", "--vocab"]), ("lake", #["exe", "harel-irp"])] do
+    let code ← run cmd args
+    if code != 0 then return code
+  return 0

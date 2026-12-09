@@ -1,0 +1,233 @@
+# The W3C IRP tests (manifest.xml) and whether they apply to hareL4's native run.
+# id	conformance	applies	reason
+355	mandatory	yes	
+576	mandatory	yes	
+364	mandatory	yes	
+372	mandatory	yes	
+570	mandatory	yes	
+375	mandatory	yes	
+376	mandatory	yes	
+377	mandatory	yes	
+378	mandatory	yes	
+387	mandatory	yes	
+579	mandatory	yes	
+580	mandatory	yes	
+388	mandatory	yes	
+396	mandatory	yes	
+399	mandatory	yes	
+401	mandatory	yes	
+402	mandatory	yes	
+403	mandatory	yes	
+404	mandatory	yes	
+405	mandatory	yes	
+406	mandatory	yes	
+407	mandatory	yes	
+409	mandatory	yes	
+411	mandatory	yes	
+412	mandatory	yes	
+413	mandatory	yes	
+415	mandatory	no	manual: a person judges the outcome from the log
+416	mandatory	yes	
+417	mandatory	yes	
+419	mandatory	yes	
+421	mandatory	yes	
+422	mandatory	yes	
+423	mandatory	yes	
+503	mandatory	yes	
+504	mandatory	yes	
+505	mandatory	yes	
+506	mandatory	yes	
+533	mandatory	yes	
+144	mandatory	yes	
+147	mandatory	yes	
+148	mandatory	yes	
+149	mandatory	yes	
+150	mandatory	yes	
+151	mandatory	yes	
+152	mandatory	yes	
+153	mandatory	yes	
+155	mandatory	yes	
+156	mandatory	yes	
+525	mandatory	yes	
+158	mandatory	yes	
+159	mandatory	yes	
+276	mandatory	yes	
+277	mandatory	yes	
+279	mandatory	yes	
+280	mandatory	yes	
+550	mandatory	yes	
+551	mandatory	yes	
+552	mandatory	yes	
+286	mandatory	yes	
+287	mandatory	yes	
+288	mandatory	yes	
+487	mandatory	yes	
+294	mandatory	yes	
+527	mandatory	yes	
+528	mandatory	yes	
+529	mandatory	yes	
+298	mandatory	yes	
+343	mandatory	yes	
+488	mandatory	yes	
+301	mandatory	no	manual: a person judges the outcome from the log
+302	mandatory	yes	
+303	mandatory	yes	
+304	mandatory	yes	
+307	mandatory	no	manual: a person judges the outcome from the log
+309	mandatory	yes	
+310	mandatory	yes	
+311	mandatory	yes	
+312	mandatory	yes	
+313	mandatory	no	manual: a person judges the outcome from the log
+314	mandatory	no	manual: a person judges the outcome from the log
+344	mandatory	yes	
+318	mandatory	yes	
+319	mandatory	yes	
+321	mandatory	yes	
+322	mandatory	yes	
+323	mandatory	yes	
+324	mandatory	yes	
+325	mandatory	yes	
+326	mandatory	yes	
+329	mandatory	yes	
+330	mandatory	yes	
+331	mandatory	yes	
+332	mandatory	yes	
+333	mandatory	yes	
+335	mandatory	yes	
+336	mandatory	yes	
+337	mandatory	yes	
+338	mandatory	yes	
+339	mandatory	yes	
+342	mandatory	yes	
+346	mandatory	yes	
+172	mandatory	yes	
+173	mandatory	yes	
+174	mandatory	yes	
+175	mandatory	yes	
+176	mandatory	yes	
+178	mandatory	no	manual: a person judges the outcome from the log
+179	mandatory	yes	
+183	mandatory	yes	
+185	mandatory	yes	
+186	mandatory	yes	
+187	mandatory	yes	
+194	mandatory	yes	
+198	mandatory	yes	
+199	mandatory	yes	
+200	mandatory	yes	
+201	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+205	mandatory	yes	
+521	mandatory	yes	
+553	mandatory	yes	
+207	mandatory	yes	
+208	mandatory	yes	
+210	mandatory	yes	
+215	mandatory	yes	
+216	mandatory	yes	
+220	mandatory	yes	
+223	mandatory	yes	
+224	mandatory	yes	
+225	mandatory	yes	
+226	mandatory	yes	
+228	mandatory	yes	
+229	mandatory	yes	
+230	mandatory	no	manual: a person judges the outcome from the log
+232	mandatory	yes	
+233	mandatory	yes	
+234	mandatory	yes	
+235	mandatory	yes	
+236	mandatory	yes	
+237	mandatory	yes	
+239	mandatory	yes	
+240	mandatory	yes	
+241	mandatory	yes	
+242	mandatory	yes	
+243	mandatory	yes	
+244	mandatory	yes	
+245	mandatory	yes	
+247	mandatory	yes	
+250	mandatory	no	manual: a person judges the outcome from the log
+252	mandatory	yes	
+253	mandatory	yes	
+530	mandatory	yes	
+554	mandatory	yes	
+436	mandatory	yes	
+278	optional	yes	
+444	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+445	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+448	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+449	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+451	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+452	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+453	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+456	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+446	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+557	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+558	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+560	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+578	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+561	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+562	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+569	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+457	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+459	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+460	optional	no	written for the ECMAScript datamodel (W3C SCXML B.2)
+463	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+464	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+465	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+466	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+467	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+468	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+469	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+470	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+473	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+474	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+475	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+476	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+477	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+478	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+479	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+480	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+481	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+482	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+483	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+537	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+539	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+540	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+542	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+543	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+544	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+545	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+546	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+547	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+555	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+568	optional	no	written for the XPath datamodel (W3C SCXML B.3)
+189	mandatory	yes	
+190	mandatory	yes	
+191	mandatory	yes	
+192	mandatory	yes	
+193	optional	yes	
+347	mandatory	yes	
+348	mandatory	yes	
+349	mandatory	yes	
+350	mandatory	yes	
+351	mandatory	yes	
+352	mandatory	yes	
+354	mandatory	yes	
+495	mandatory	yes	
+496	mandatory	yes	
+500	mandatory	yes	
+501	mandatory	yes	
+509	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+510	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+513	optional	no	manual: a person judges the outcome from the log
+518	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+519	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+520	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+522	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+531	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+532	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+534	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+567	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)
+577	optional	no	needs the Basic HTTP Event I/O Processor (W3C SCXML D.2)

@@ -27,6 +27,10 @@ structure Store where
   event : Value := .null
   sessionid : String := ""
   name : Value := .null
+  /-- The values an `<invoke>` passed by `namelist` and `<param>`: they override the `<data>`
+  items of the same name (W3C SCXML 6.4.4). -/
+  -- @tg: implements:: [[openspec:native-datamodel#Invoke Params Override Data]]
+  params : List (String × Value) := []
 deriving Inhabited
 
 /-- The store of a session with id `sessionid` and chart name `name`. -/
@@ -63,6 +67,7 @@ def callFn (ctx : Ctx) : String → List Value → Except String Value
   | "len", [.list vs] => .ok (.int vs.length)
   | "len", [.str s] => .ok (.int s.length)
   | "concat", [.list a, .list b] => .ok (.list (a ++ b))
+  | "startsWith", [.str a, .str b] => .ok (.bool (a.startsWith b))
   | f, _ => .error s!"no function '{f}' for these arguments"
 
 def unop : String → Value → Except String Value
@@ -274,7 +279,7 @@ def Native : Datamodel where
       else match (assignPath s ctx p v).mapError err with
         | .ok s' => (.ok (), s')
         | .error e => (.error e, s)
-  declare s id v := (.ok (), { s with data := setField id (v.getD .null) s.data })
+  declare s id v := (.ok (), { s with data := setField id ((lookupField id s.params).getD (v.getD .null)) s.data })
   bindEvent s e := { s with event := eventValue e }
   evalContent s t := (.ok (contentValue t), s)
   items v := match v with

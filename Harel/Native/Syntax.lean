@@ -9,7 +9,7 @@ Expressions are written in a small ECMAScript-like syntax:
   `[e, ...]` and records `{'k': e, ...}` (keys quoted or bare);
 - names: data items, and the system variables `_event`, `_sessionid`, `_name`, `_ioprocessors`;
 - access: `e.f`, `e[i]` (list position or record key);
-- calls: `In('id')`, `len(e)`, `concat(a, b)`;
+- calls: `In('id')`, `len(e)`, `concat(a, b)`, `startsWith(s, p)`;
 - operators, loosest first: `||`; `&&`; `==` `!=` (also written `===` `!==`); `<` `<=` `>` `>=`
   `in`; `+` `-`; `*` `/` `%`; prefix `!` `-`.
 

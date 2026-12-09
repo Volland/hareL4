@@ -6,3 +6,4 @@ xml
 scxml-format
 datamodel
 system-layer
+conformance

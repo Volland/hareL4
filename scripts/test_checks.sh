@@ -85,5 +85,12 @@ expect_fail "Core imports Xml" python3 "$P/check_layering.py"
 fresh; rm "$TMP/p/LICENSE-APACHE"
 expect_fail "licence file missing" "$P/check_policy.sh"
 
+# @tg: verifies:: [[openspec:conformance#IRP Manifest#Unexplained exclusion]]
+mkdir -p "$TMP/irp"; cp "$HERE/Tests/irp/manifest.xml" "$TMP/irp/"
+sed 's/^\(144\tmandatory\t\)yes\t$/\1no\t/' "$HERE/Tests/irp/applicability.tsv" > "$TMP/irp/applicability.tsv"
+expect_fail "IRP exclusion without a reason" python3 "$P/check_irp_manifest.py" "$TMP/irp"
+cp "$HERE/Tests/irp/applicability.tsv" "$TMP/irp/applicability.tsv"
+expect_ok "IRP manifest as committed" python3 "$P/check_irp_manifest.py" "$TMP/irp"
+
 echo "check self-test: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

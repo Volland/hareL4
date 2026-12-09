@@ -41,7 +41,9 @@ Exit: hareL4 under `appendixD` agrees with vertep's Rust core on vertep's trace 
 
 The dynamic Native datamodel, the system layer and the native IRP runner with its manifest.
 
-Exit: every applicable mandatory IRP test passes in Lean. OpenSpec change `m3-native-system-irp`.
+Exit: every applicable mandatory IRP test passes in Lean. OpenSpec changes `m3-native-datamodel`, `m3-system-layer` and `m3-irp-run` (delivered).
+
+Of the 231 IRP tests, 161 apply and all pass: 159 mandatory and 2 optional. The 8 mandatory tests left out are manual ones ([[decisions#IRP conf vocabulary translated in Lean]]).
 
 ## M4 Types
 
