@@ -17,11 +17,13 @@ Delivered by change `m0-chart-model`: `Harel.Core.Chart`, `Harel.Core.Tree`, `Ha
 
 The relational spec (factored guard evaluation, DAG-kernel optimal sets), variants, per-flag errata, fuel-taking interpreter, legality, determinism and three-tier enabled events. Library `Harel.Core`, milestone [[roadmap#M0 Core]]. OpenSpec: `step-semantics`.
 
-Delivered by change `m0-step-semantics`: `Harel.Core.Select`, `Optimal`, `Plan`, `Step`, `Sound`, `Enabled`, `Declared`, `Errata` and `Legal`. The design is in [[decisions#Fuel counts stabilisation steps]], [[decisions#Transition domains computed once per microstep]] and [[decisions#Errata checked by kernel evaluation]]. Change `m4-native-types` added `Harel.Core.Invariant` ([[decisions#Macrostep invariants from per-construct obligations]]).
+Delivered by change `m0-step-semantics`: `Harel.Core.Select`, `Optimal`, `Plan`, `Step`, `Sound`, `Enabled`, `Declared`, `Errata` and `Legal`. The design is in [[decisions#Fuel counts stabilisation steps]], [[decisions#Transition domains computed once per microstep]] and [[decisions#Errata checked by kernel evaluation]]. Change `m4-native-types` added `Harel.Core.Invariant` ([[decisions#Macrostep invariants from per-construct obligations]]); change `m5-termination-check` split its obligations ([[decisions#Step obligations apart from macrostep obligations]]) and added `Harel.Core.Run`.
 
 ## Termination
 
 The full-internal-causal-graph termination certificate and fuel-free `startTotal` and `macrostepTotal` on arbitrary snapshots. Library `Harel.Termination`, milestone [[roadmap#M5 Termination and checking]]. OpenSpec: `termination`.
+
+Delivered by change `m5-termination-check`: `Harel.Termination.Producers`, `Cert`, `Sound` and `Total`. The design is in [[decisions#Termination by ranked internal events]].
 
 ## Datamodel
 
@@ -65,7 +67,9 @@ Delivered by change `m1-scxml-format`: `Harel.Scxml.Basic`, `Export`, `Import`, 
 
 ## Property checking
 
-The property language, finite-state checker (including data-bounded loops) and kernel-checked verifiers over fuel-carrying bucketed certificates. Library `Harel.Check`, milestone [[roadmap#M5 Termination and checking]]. OpenSpec: `property-checking`.
+The property language, finite-state checker and kernel-checked verifiers over fuel-carrying bucketed certificates. Library `Harel.Check`, milestone [[roadmap#M5 Termination and checking]]. OpenSpec: `property-checking`.
+
+Delivered by change `m5-termination-check`: `Harel.Check.Props`, `Sound` and `Checker`, with the example charts in `Tests/Check.lean`. The design is in [[decisions#Certificates rebuild the invariant in the kernel]].
 
 ## Authoring
 

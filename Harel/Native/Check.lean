@@ -1,5 +1,6 @@
 import Harel.Native.Typing
 import Harel.Core.Invariant
+import Harel.Core.Run
 
 /-!
 # Typed charts

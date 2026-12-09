@@ -20,6 +20,7 @@ import Harel.Core.Errata
 import Harel.Core.Legal
 import Harel.Core.Trace
 import Harel.Core.Invariant
+import Harel.Core.Run
 
 /-!
 # Harel.Core

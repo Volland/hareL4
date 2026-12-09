@@ -57,7 +57,7 @@ Exit: the soundness theorems are proven and instantiate vertep-lean's `TypedStep
 
 The termination certificate, `macrostepTotal`, the property language, the checker and the certificate verifiers.
 
-Exit: example charts carry kernel-checked invariant and unreachability theorems with only the three allowed axioms. OpenSpec change `m5-termination-check`.
+Exit: example charts carry kernel-checked invariant and unreachability theorems with only the three allowed axioms. OpenSpec change `m5-termination-check` (delivered).
 
 ## M6 DSL and vertep rebase
 

@@ -38,16 +38,18 @@ def blocks (s : Fin c.n) : List (Block D) :=
 
 end WFChart
 
-/-- What every piece of a chart must do for the invariant `I` to hold across macrosteps, with
-`Good` the events it admits. -/
--- @tg: implements:: [[openspec:step-semantics#Macrostep Invariants]]
-structure Preserves (c : WFChart D) (I : Invariant D) (Good : Event D.Val → Prop) : Prop where
-  /-- What holds while processing an event holds outside it. -/
-  weaken : ∀ ev σ q f, I ev σ q f → I none σ q f
-  /-- Binding an admitted event makes it the one processed. -/
-  bind : ∀ ev σ q f e, I ev σ q f → Good e → I (some e.name) (D.bindEvent σ e) q f
-  /-- Queued events are admitted, and removing one keeps the invariant. -/
-  pop : ∀ ev σ e q f, I ev σ (e :: q) f → Good e ∧ I ev σ q f
+/-- Evaluating the condition of a transition that matches the event keeps `I`: all that guard
+evaluation needs. -/
+def CondKeeps (c : WFChart D) (I : Invariant D) : Prop :=
+  ∀ ev ctx (s : Fin c.n) (tr : Transition D) g (st : ExState D),
+    tr ∈ (c.state s).transitions → tr.matches ev = true → tr.cond = some g → st.Holds I ev →
+    match D.evalCond st.store ctx g with
+    | (.error e, s') => ({ st with store := s' }.raiseError e).Holds I ev
+    | (.ok _, s') => ({ st with store := s' } : ExState D).Holds I ev
+
+/-- What every instruction a microstep can run must do for the invariant `I` to hold, with
+`Good` the forwarded events it admits. -/
+structure StepObligations (c : WFChart D) (I : Invariant D) (Good : Event D.Val → Prop) : Prop where
   forward : ∀ ev σ q f i e, I ev σ q f → Good e → I ev σ q (f ++ [.forward i e])
   uninvoke : ∀ ev σ q f i, I ev σ q f → I ev σ q (f ++ [.uninvoke i])
   /-- A `done.state` event without data, for a parallel state's completion. -/
@@ -60,11 +62,7 @@ structure Preserves (c : WFChart D) (I : Invariant D) (Good : Event D.Val → Pr
     tr ∈ (c.state s).transitions → tr.matches ev = true → st.Holds I ev →
     (execBlock ctx tr.body st).Holds I ev
   /-- A transition's condition is evaluated only on an event it matches. -/
-  cond : ∀ ev ctx (s : Fin c.n) (tr : Transition D) g (st : ExState D),
-    tr ∈ (c.state s).transitions → tr.matches ev = true → tr.cond = some g → st.Holds I ev →
-    match D.evalCond st.store ctx g with
-    | (.error e, s') => ({ st with store := s' }.raiseError e).Holds I ev
-    | (.ok _, s') => ({ st with store := s' } : ExState D).Holds I ev
+  cond : CondKeeps c I
   declare : ∀ ev ctx (s : Fin c.n) d (st : ExState D), d ∈ (c.state s).data → st.Holds I ev →
     (runDeclare ctx d st).Holds I ev
   /-- `done.state` of the parent `p` of an entered final state `s`. -/
@@ -76,6 +74,19 @@ structure Preserves (c : WFChart D) (I : Invariant D) (Good : Event D.Val → Pr
     | (.ok (id, type, src, data, content), st') =>
       (st'.emit (.invoke id type src data content inv.autoforward)).Holds I ev
     | (.error e, st') => (st'.raiseError e).Holds I ev
+
+/-- What every piece of a chart must do for the invariant `I` to hold across macrosteps, with
+`Good` the events it admits: the obligations of every instruction, and how the invariant
+survives binding, popping and finishing. -/
+-- @tg: implements:: [[openspec:step-semantics#Macrostep Invariants]]
+structure Preserves (c : WFChart D) (I : Invariant D) (Good : Event D.Val → Prop) : Prop
+    extends StepObligations c I Good where
+  /-- What holds while processing an event holds outside it. -/
+  weaken : ∀ ev σ q f, I ev σ q f → I none σ q f
+  /-- Binding an admitted event makes it the one processed. -/
+  bind : ∀ ev σ q f e, I ev σ q f → Good e → I (some e.name) (D.bindEvent σ e) q f
+  /-- Queued events are admitted, and removing one keeps the invariant. -/
+  pop : ∀ ev σ e q f, I ev σ (e :: q) f → Good e ∧ I ev σ q f
   /-- The `<donedata>` of the top-level final state a session halts in. -/
   finish : ∀ ev ctx (s : Fin c.n) (st : ExState D), st.Holds I ev →
     (∀ dd, (c.state s).donedata = some dd →
@@ -102,7 +113,7 @@ def InstrOk (c : WFChart D) (Good : Event D.Val → Prop) (ev : Option String) :
 theorem holds_withEx {n : Nat} (m : Mach D n) (st : ExState D) (ev : Option String) :
     (m.withEx st).ex.Holds I ev ↔ st.Holds I ev := Iff.rfl
 
-theorem uninvoke_all {α : Type} (hp : Preserves c I Good) (ev : Option String) (σ : D.Store)
+theorem uninvoke_all {α : Type} (hp : StepObligations c I Good) (ev : Option String) (σ : D.Store)
     (q : List (Event D.Val)) (g : α → String) :
     ∀ (l : List α) (f : List (Effect D.Val)), I ev σ q f → I ev σ q (f ++ l.map fun x => .uninvoke (g x))
   | [], f, h => by simpa using h
@@ -110,7 +121,7 @@ theorem uninvoke_all {α : Type} (hp : Preserves c I Good) (ev : Option String) 
     have := uninvoke_all hp ev σ q g l _ (hp.uninvoke ev σ q f (g i) h)
     simpa using this
 
-theorem runInstr_holds (hp : Preserves c I Good) (ev : Option String) (m : Mach D c.n)
+theorem runInstr_holds (hp : StepObligations c I Good) (ev : Option String) (m : Mach D c.n)
     (i : Instr D c.n) (hi : InstrOk c Good ev i) (hm : m.ex.Holds I ev) :
     (runInstr c m i).ex.Holds I ev := by
   cases i with
@@ -144,7 +155,7 @@ theorem runInstr_holds (hp : Preserves c I Good) (ev : Option String) (m : Mach 
       rw [he] at h
       exact h
 
-theorem runI_holds (hp : Preserves c I Good) (ev : Option String) :
+theorem runI_holds (hp : StepObligations c I Good) (ev : Option String) :
     ∀ {m : Mach D c.n} {is : List (Instr D c.n)} {m' : Mach D c.n},
       Spec.RunI c m is m' → (∀ i ∈ is, InstrOk c Good ev i) → m.ex.Holds I ev → m'.ex.Holds I ev
   | _, _, _, .nil, _, hm => hm
@@ -186,7 +197,7 @@ theorem transAt_of_mem_chain (a : Fin c.n) (t : TId c.n) (tr : Transition D)
   refine ⟨this, ?_⟩
   exact List.mem_of_getElem? this
 
-theorem firstEnabled_holds (hp : Preserves c I Good) (ev : Option String) (ctx : Ctx) (a : Fin c.n)
+theorem firstEnabled_holds (hp : CondKeeps c I) (ev : Option String) (ctx : Ctx) (a : Fin c.n)
     {l : List (TId c.n × Transition D)} {st : ExState D} {r : Option (TId c.n) × ExState D}
     (hl : ∀ p ∈ l, p ∈ c.chain a) (hf : Spec.FirstEnabled ctx ev l st r) (h : st.Holds I ev) :
     r.2.Holds I ev := by
@@ -196,21 +207,21 @@ theorem firstEnabled_holds (hp : Preserves c I Good) (ev : Option String) (ctx :
   | noCond _ _ => exact h
   | @condError tid t _ st₀ _ _ _ _ hm hc he _ ih =>
     have hmem := (transAt_of_mem_chain a tid t (hl _ (List.mem_cons_self ..))).2
-    have := hp.cond ev ctx tid.src t _ st₀ hmem hm hc h
+    have := hp ev ctx tid.src t _ st₀ hmem hm hc h
     rw [he] at this
     exact ih (fun p hp' => hl p (List.mem_cons_of_mem _ hp')) this
   | @condTrue tid t _ st₀ _ _ hm hc he =>
     have hmem := (transAt_of_mem_chain a tid t (hl _ (List.mem_cons_self ..))).2
-    have := hp.cond ev ctx tid.src t _ st₀ hmem hm hc h
+    have := hp ev ctx tid.src t _ st₀ hmem hm hc h
     rw [he] at this
     exact this
   | @condFalse tid t _ st₀ _ _ _ hm hc he _ ih =>
     have hmem := (transAt_of_mem_chain a tid t (hl _ (List.mem_cons_self ..))).2
-    have := hp.cond ev ctx tid.src t _ st₀ hmem hm hc h
+    have := hp ev ctx tid.src t _ st₀ hmem hm hc h
     rw [he] at this
     exact ih (fun p hp' => hl p (List.mem_cons_of_mem _ hp')) this
 
-theorem gather_holds (hp : Preserves c I Good) (ev : Option String) (ctx : Ctx) :
+theorem gather_holds (hp : CondKeeps c I) (ev : Option String) (ctx : Ctx) :
     ∀ {as : List (Fin c.n)} {acc : List (TId c.n)} {st : ExState D} {r : List (TId c.n) × ExState D},
       Spec.Gather c ctx ev as acc st r → st.Holds I ev → r.2.Holds I ev
   | _, _, _, _, .nil, h => h
@@ -221,7 +232,7 @@ theorem gather_holds (hp : Preserves c I Good) (ev : Option String) (ctx : Ctx) 
 
 /-! ## Microsteps -/
 
-theorem select_holds (hp : Preserves c I Good) (v : Variant) (m : Mach D c.n) (ev : Option String)
+theorem select_holds (hp : CondKeeps c I) (v : Variant) (m : Mach D c.n) (ev : Option String)
     (cands : List (TId c.n)) (S : TId c.n → Bool) (m' : Mach D c.n)
     (h : Spec.Select v c m ev cands S m') (hm : m.ex.Holds I ev) : m'.ex.Holds I ev := by
   obtain ⟨st, hg, rfl, -⟩ := h
@@ -292,7 +303,7 @@ theorem entryInstrs_ok (v : Variant) (C1 entered : SSet c.n) (acc : EntryAcc c.n
     · exact doneInstrs_ok v _ s ev i h
     · simp at h
 
-theorem apply_holds (hp : Preserves c I Good) (v : Variant) (m : Mach D c.n) (ev : Option String)
+theorem apply_holds (hp : StepObligations c I Good) (v : Variant) (m : Mach D c.n) (ev : Option String)
     (cands : List (TId c.n)) (S : TId c.n → Bool) (m' : Mach D c.n)
     (hS : ∀ t, S t = true → ∃ tr, c.transAt t = some tr ∧ tr ∈ (c.state t.src).transitions ∧
       tr.matches ev = true)
@@ -309,14 +320,14 @@ theorem apply_holds (hp : Preserves c I Good) (v : Variant) (m : Mach D c.n) (ev
     simp [WFChart.bodyOf, h1]
   · exact entryInstrs_ok v _ _ _ ev i h
 
-theorem microstep_holds (hp : Preserves c I Good) (v : Variant) (m m' : Mach D c.n)
+theorem microstep_holds (hp : StepObligations c I Good) (v : Variant) (m m' : Mach D c.n)
     (ev : Option String) (h : Spec.Microstep v c m ev m') (hm : m.ex.Holds I ev) :
     m'.ex.Holds I ev := by
   obtain ⟨cands, S, m₁, hs, -, ha⟩ := h
   exact apply_holds hp v m₁ ev cands S m' (select_matches v m ev cands S m₁ hs) ha
-    (select_holds hp v m ev cands S m₁ hs hm)
+    (select_holds hp.cond v m ev cands S m₁ hs hm)
 
-theorem noMicrostep_holds (hp : Preserves c I Good) (v : Variant) (m m' : Mach D c.n)
+theorem noMicrostep_holds (hp : CondKeeps c I) (v : Variant) (m m' : Mach D c.n)
     (ev : Option String) (h : Spec.NoMicrostep v c m ev m') (hm : m.ex.Holds I ev) :
     m'.ex.Holds I ev := by
   obtain ⟨cands, S, hs, -⟩ := h
@@ -384,32 +395,32 @@ theorem settle_holds (hp : Preserves c I Good) (v : Variant) :
     ∀ {m : Mach D c.n} {k : Nat} {m' : Mach D c.n},
       Spec.Settle v c m k m' → m.ex.Holds I none → m'.ex.Holds I none
   | m, _, _, .halt _ hr, hm =>
-    finish_holds hp _ _ (runI_holds hp none hr (exitInstrs_ok _ _ none) hm)
+    finish_holds hp _ _ (runI_holds hp.toStepObligations none hr (exitInstrs_ok _ _ none) hm)
   | _, _, _, .isDone _, hm => hm
-  | _, _, _, .eventless _ hμ hs, hm => settle_holds hp v hs (microstep_holds hp v _ _ none hμ hm)
+  | _, _, _, .eventless _ hμ hs, hm => settle_holds hp v hs (microstep_holds hp.toStepObligations v _ _ none hμ hm)
   | _, _, _, .internal (m₁ := m₁) (e := e) (q := q) _ hn hq hμ hs, hm => by
-    have h1 := noMicrostep_holds hp v _ _ none hn hm
+    have h1 := noMicrostep_holds hp.cond v _ _ none hn hm
     have h1' : I none m₁.snap.store (e :: q) m₁.effs := hq ▸ h1
     obtain ⟨hg, h2⟩ := hp.pop none _ e q _ h1'
     have h3 : (m₁.pop.bind e).ex.Holds I (some e.name) := by
       show I (some e.name) (D.bindEvent m₁.snap.store e) m₁.snap.internal.tail m₁.effs
       rw [hq]
       exact hp.bind none _ q _ e h2 hg
-    exact settle_holds hp v hs (hp.weaken _ _ _ _ (microstep_holds hp v _ _ _ hμ h3))
+    exact settle_holds hp v hs (hp.weaken _ _ _ _ (microstep_holds hp.toStepObligations v _ _ _ hμ h3))
   | _, _, _, .internalIgnored (m₁ := m₁) (e := e) (q := q) _ hn hq hμ hs, hm => by
-    have h1 := noMicrostep_holds hp v _ _ none hn hm
+    have h1 := noMicrostep_holds hp.cond v _ _ none hn hm
     have h1' : I none m₁.snap.store (e :: q) m₁.effs := hq ▸ h1
     obtain ⟨hg, h2⟩ := hp.pop none _ e q _ h1'
     have h3 : (m₁.pop.bind e).ex.Holds I (some e.name) := by
       show I (some e.name) (D.bindEvent m₁.snap.store e) m₁.snap.internal.tail m₁.effs
       rw [hq]
       exact hp.bind none _ q _ e h2 hg
-    exact settle_holds hp v hs (hp.weaken _ _ _ _ (noMicrostep_holds hp v _ _ _ hμ h3))
+    exact settle_holds hp v hs (hp.weaken _ _ _ _ (noMicrostep_holds hp.cond v _ _ _ hμ h3))
   | _, _, _, .invokeMore _ hn _ hr _ hs, hm => by
-    have := runI_holds hp none hr (invokeInstrs_ok _ none) (noMicrostep_holds hp v _ _ none hn hm)
+    have := runI_holds hp.toStepObligations none hr (invokeInstrs_ok _ none) (noMicrostep_holds hp.cond v _ _ none hn hm)
     exact settle_holds hp v hs this
   | _, _, _, .stable _ hn _ hr _, hm => by
-    have := runI_holds hp none hr (invokeInstrs_ok _ none) (noMicrostep_holds hp v _ _ none hn hm)
+    have := runI_holds hp.toStepObligations none hr (invokeInstrs_ok _ none) (noMicrostep_holds hp.cond v _ _ none hn hm)
     exact this
 
 end Preserves
@@ -429,14 +440,14 @@ theorem macrostep_preserves {v : Variant} {c : WFChart D} {I : Invariant D}
   | notRunning _ => exact hs
   | taken _ hr hμ hst =>
     have h0 : (Mach.bind ⟨s, []⟩ e).ex.Holds I (some e.name) := hp.bind none _ _ _ e hs he
-    have h1 := Preserves.runI_holds hp _ hr (Preserves.externalInstrs_ok s e he _) h0
+    have h1 := Preserves.runI_holds hp.toStepObligations _ hr (Preserves.externalInstrs_ok s e he _) h0
     exact Preserves.settle_holds hp v hst
-      (hp.weaken _ _ _ _ (Preserves.microstep_holds hp v _ _ _ hμ h1))
+      (hp.weaken _ _ _ _ (Preserves.microstep_holds hp.toStepObligations v _ _ _ hμ h1))
   | ignored _ hr hμ hst =>
     have h0 : (Mach.bind ⟨s, []⟩ e).ex.Holds I (some e.name) := hp.bind none _ _ _ e hs he
-    have h1 := Preserves.runI_holds hp _ hr (Preserves.externalInstrs_ok s e he _) h0
+    have h1 := Preserves.runI_holds hp.toStepObligations _ hr (Preserves.externalInstrs_ok s e he _) h0
     exact Preserves.settle_holds hp v hst
-      (hp.weaken _ _ _ _ (Preserves.noMicrostep_holds hp v _ _ _ hμ h1))
+      (hp.weaken _ _ _ _ (Preserves.noMicrostep_holds hp.cond v _ _ _ hμ h1))
 
 /-- A macrostep of the interpreter keeps every invariant the chart preserves. -/
 theorem macrostep_preserves_interp {fuel : Nat} {v : Variant} {c : WFChart D} {I : Invariant D}

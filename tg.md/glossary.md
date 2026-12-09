@@ -69,7 +69,7 @@ Three computable queries on a snapshot: `candidateEvents` (descriptor over-appro
 
 ## Termination certificate
 
-Evidence from an acyclic full internal causal graph (with no `<foreach>` internal-event producers) yielding a microstep bound linear in `internalQueue.length` for `startTotal` and `macrostepTotal`.
+A rank for each internal event a transition body queues, such that a handled event's transitions queue only lower-ranked events; checked by `check`, it proves that every start and macrostep ends (`certify_sound`).
 
 - defines:: [[capabilities#Termination]] {note: "OpenSpec termination: Termination Certificate"}
 

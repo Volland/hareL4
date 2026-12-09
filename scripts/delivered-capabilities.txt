@@ -8,3 +8,5 @@ datamodel
 system-layer
 conformance
 native-datamodel
+termination
+property-checking

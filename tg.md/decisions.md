@@ -835,3 +835,64 @@ Undeclared items as type faults, with every typed item required in the store: fa
 A type system that also rules out division by zero and out-of-range indexes: it would need refinement types.
 
 </option>
+
+## Termination by ranked internal events
+
+A termination certificate ranks the internal events transition bodies queue; settling ends because queue counts per rank, from the top rank down, with a pending-invocation flag above rank 0, fall lexicographically on every step.
+
+- amends:: [[decisions#Relational spec, verified interpreter and termination certificate]] {since: "2026-12-09", note: "Existence of termination, not a linear bound"}
+- motivated_by:: [[constraints#Macrosteps can diverge]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Termination]]
+
+A handled event of rank `r` leaves the queue and its transitions add only lower ranks; an unhandled event (rank 0) leaves and changes nothing that counts; an invocation round clears the flag and queues only unhandled errors. Eventless transitions, handled `error.*` and `done.state.*` events, and blocks outside transition bodies that queue handled events are refused, because none of them has a rank to pay with. `<foreach>` is allowed: a rank bounds what one body run queues however often its loop runs.
+
+<option id="ranked-lex" outcome="chosen">
+
+Ranks found by longest-path relaxation and checked by `check`; `settle_terminates` by well-founded induction on the lexicographic order of fixed-length lists, then `startTotal` and `macrostepTotal` by least-fuel search.
+
+</option>
+
+<option id="linear-bound" outcome="rejected">
+
+A microstep bound linear in the queue length: false for charts whose handlers raise several events each, and it needs a count of entered states that the certificate does not see.
+
+</option>
+
+## Certificates rebuild the invariant in the kernel
+
+A property certificate is the fuel and an exploration round budget; the verifier rebuilds the bucketed set of reachable snapshots by structural recursion and checks it closed, so the kernel evaluates it with `decide +kernel`.
+
+- amends:: [[decisions#Canonical Fin n state sets and bucketed certificates]] {since: "2026-12-09", note: "Buckets are rebuilt, not carried"}
+- amends:: [[decisions#Certificate fuel decouples checking from syntactic termination]] {since: "2026-12-09", note: "Fuel plus a round budget, or fuel plus an event trace"}
+- part_of:: [[capabilities#Property checking]]
+
+The elaborator's `decide` cannot unfold the interpreter's well-founded definitions, but the kernel can, so verifiers are run with `decide +kernel`, which adds no axiom. Snapshot equality is decided field by field and proven sound (`snapEq_sound`); a datamodel needs decided equality of its store and values.
+
+<option id="rebuild" outcome="chosen">
+
+Carry only numbers (fuel, rounds) or an event trace; the kernel explores and checks closure, at twice the macrosteps of exploring once.
+
+</option>
+
+<option id="carry-snapshots" outcome="rejected">
+
+Carry the snapshot list in the certificate: it needs a term for every snapshot, written out or quoted by a meta-program, for no saving in kernel work.
+
+</option>
+
+<option id="native-explore" outcome="deferred">
+
+Exploring Native charts with finite-typed data: Native values and stores have no decided equality yet, so the checker refuses them and names an unbounded item when there is one.
+
+</option>
+
+## Step obligations apart from macrostep obligations
+
+`Preserves` extends `StepObligations` (what each instruction of a microstep must keep) and has `CondKeeps` (what guard evaluation must keep), so an invariant of one microstep on one event can be proven without the obligations of whole macrosteps.
+
+- amends:: [[decisions#Macrostep invariants from per-construct obligations]] {since: "2026-12-09", note: "Microstep-level lemmas take only what they use"}
+- motivated_by:: [[decisions#Termination by ranked internal events]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Step semantics]]
+
+The termination proof keeps an invariant that holds only while one event is processed ("the queue is the old queue plus events of lower rank"), which no `pop` or `bind` obligation can keep; `microstep_holds` and `noMicrostep_holds` now ask only for `StepObligations` and `CondKeeps`.
+
