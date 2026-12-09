@@ -49,7 +49,9 @@ Of the 231 IRP tests, 161 apply and all pass: 159 mandatory and 2 optional. The 
 
 Static types for data items, typed event payloads and the soundness theorems.
 
-Exit: the soundness theorems are proven and instantiate vertep-lean's `TypedStepSoundness` hook. OpenSpec change `m4-native-types`.
+Exit: the soundness theorems are proven and instantiate vertep-lean's `TypedStepSoundness` hook. OpenSpec change `m4-native-types` (delivered).
+
+`Harel.Native.Typing.macrostep_sound` proves that a macrostep of a well-typed chart keeps a session typed, and `macrostep_sound_interp` states the same for the interpreter, in the shape of the hook. The proof rests on [[decisions#Macrostep invariants from per-construct obligations]] and [[decisions#Type faults and value faults]].
 
 ## M5 Termination and checking
 

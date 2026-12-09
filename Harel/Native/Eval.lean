@@ -21,6 +21,26 @@ open Harel.Core
 /-- The SCXML event I/O processor's type URI. -/
 def scxmlProcessor : String := "http://www.w3.org/TR/scxml/#SCXMLEventProcessor"
 
+/-- Why an evaluation failed. A type fault (a value of the wrong kind, an undeclared or read-only
+name, an expression that does not parse) is what the static types rule out; division by zero and
+an index out of range in an assignment are value faults, which they do not. -/
+inductive Fault where
+  | type (msg : String)
+  | divZero
+  | outOfRange (i : Int)
+  /-- A data item not (yet) declared: with late binding, an item of a state not entered yet. -/
+  | undeclared (n : String)
+
+/-- The message of a fault; a type fault's starts with `type error: `. -/
+def Fault.message : Fault → String
+  | .type m => "type error: " ++ m
+  | .divZero => "division by zero"
+  | .outOfRange i => "index " ++ toString i ++ " is out of range"
+  | .undeclared n => "'" ++ n ++ "' is not declared"
+
+/-- A type fault. -/
+def tyErr {α : Type} (m : String) : Except Fault α := .error (.type m)
+
 /-- The Native store. -/
 structure Store where
   data : List (String × Value) := []
@@ -51,37 +71,37 @@ def sysVar (s : Store) : String → Option Value
   | _ => none
 
 /-- Field `f` of a value: a record's field, `null` when it has none. -/
-def getField (f : String) : Value → Except String Value
+def getField (f : String) : Value → Except Fault Value
   | .record fs => .ok ((lookupField f fs).getD .null)
-  | v => .error s!"cannot read field '{f}' of {v}"
+  | v => tyErr s!"cannot read field '{f}' of {v}"
 
 /-- `v[i]`: a list position or a record key; `null` when absent. -/
-def getIndex : Value → Value → Except String Value
+def getIndex : Value → Value → Except Fault Value
   | .list vs, .int i => .ok (if i < 0 then .null else vs.getD i.toNat .null)
   | .record fs, .str k => .ok ((lookupField k fs).getD .null)
-  | v, i => .error s!"cannot index {v} by {i}"
+  | v, i => tyErr s!"cannot index {v} by {i}"
 
 /-- The built-in functions. -/
-def callFn (ctx : Ctx) : String → List Value → Except String Value
+def callFn (ctx : Ctx) : String → List Value → Except Fault Value
   | "In", [.str id] => .ok (.bool (ctx.inState id))
   | "len", [.list vs] => .ok (.int vs.length)
   | "len", [.str s] => .ok (.int s.length)
   | "concat", [.list a, .list b] => .ok (.list (a ++ b))
   | "startsWith", [.str a, .str b] => .ok (.bool (a.startsWith b))
-  | f, _ => .error s!"no function '{f}' for these arguments"
+  | f, _ => tyErr s!"no function '{f}' for these arguments"
 
-def unop : String → Value → Except String Value
+def unop : String → Value → Except Fault Value
   | "!", .bool b => .ok (.bool !b)
   | "-", .int i => .ok (.int (-i))
-  | op, v => .error s!"'{op}' does not apply to {v}"
+  | op, v => tyErr s!"'{op}' does not apply to {v}"
 
-def binop : String → Value → Value → Except String Value
+def binop : String → Value → Value → Except Fault Value
   | "+", .int a, .int b => .ok (.int (a + b))
   | "+", .str a, .str b => .ok (.str (a ++ b))
   | "-", .int a, .int b => .ok (.int (a - b))
   | "*", .int a, .int b => .ok (.int (a * b))
-  | "/", .int a, .int b => if b == 0 then .error "division by zero" else .ok (.int (a / b))
-  | "%", .int a, .int b => if b == 0 then .error "division by zero" else .ok (.int (a % b))
+  | "/", .int a, .int b => if b == 0 then .error .divZero else .ok (.int (a / b))
+  | "%", .int a, .int b => if b == 0 then .error .divZero else .ok (.int (a % b))
   | "==", a, b => .ok (.bool (a == b))
   | "!=", a, b => .ok (.bool !(a == b))
   | "<", .int a, .int b => .ok (.bool (decide (a < b)))
@@ -94,18 +114,18 @@ def binop : String → Value → Value → Except String Value
   | ">=", .str a, .str b => .ok (.bool (decide (a ≥ b)))
   | "in", .str k, .record fs => .ok (.bool (lookupField k fs).isSome)
   | "in", v, .list vs => .ok (.bool (vs.any (· == v)))
-  | op, a, b => .error s!"'{op}' does not apply to {a} and {b}"
+  | op, a, b => tyErr s!"'{op}' does not apply to {a} and {b}"
 
 mutual
 /-- Evaluate an expression. -/
-def eval (s : Store) (ctx : Ctx) : Ast → Except String Value
+def eval (s : Store) (ctx : Ctx) : Ast → Except Fault Value
   | .lit v => .ok v
   | .var n =>
     match sysVar s n with
     | some v => .ok v
     | none => match lookupField n s.data with
       | some v => .ok v
-      | none => .error s!"'{n}' is not declared"
+      | none => .error (.undeclared n)
   | .field e f => do getField f (← eval s ctx e)
   | .index e i => do getIndex (← eval s ctx e) (← eval s ctx i)
   | .call f args => do callFn ctx f (← evalList s ctx args)
@@ -118,29 +138,29 @@ def eval (s : Store) (ctx : Ctx) : Ast → Except String Value
     | .bool true => do
       match ← eval s ctx b with
       | .bool x => .ok (.bool x)
-      | v => .error s!"'&&' needs Booleans, not {v}"
-    | v => .error s!"'&&' needs Booleans, not {v}"
+      | v => tyErr s!"'&&' needs Booleans, not {v}"
+    | v => tyErr s!"'&&' needs Booleans, not {v}"
   | .bin "||" a b => do
     match ← eval s ctx a with
     | .bool true => .ok (.bool true)
     | .bool false => do
       match ← eval s ctx b with
       | .bool x => .ok (.bool x)
-      | v => .error s!"'||' needs Booleans, not {v}"
-    | v => .error s!"'||' needs Booleans, not {v}"
+      | v => tyErr s!"'||' needs Booleans, not {v}"
+    | v => tyErr s!"'||' needs Booleans, not {v}"
   | .bin op a b => do binop op (← eval s ctx a) (← eval s ctx b)
 /-- Evaluate expressions in order. -/
-def evalList (s : Store) (ctx : Ctx) : List Ast → Except String (List Value)
+def evalList (s : Store) (ctx : Ctx) : List Ast → Except Fault (List Value)
   | [] => .ok []
   | e :: es => do return (← eval s ctx e) :: (← evalList s ctx es)
 /-- Evaluate record fields in order. -/
-def evalFields (s : Store) (ctx : Ctx) : List (String × Ast) → Except String (List (String × Value))
+def evalFields (s : Store) (ctx : Ctx) : List (String × Ast) → Except Fault (List (String × Value))
   | [] => .ok []
   | (k, e) :: fs => do return (k, ← eval s ctx e) :: (← evalFields s ctx fs)
 end
 
 /-- Set the part of `v` that `steps` lead to. -/
-def setPath (s : Store) (ctx : Ctx) : Value → List Step → Value → Except String Value
+def setPath (s : Store) (ctx : Ctx) : Value → List Step → Value → Except Fault Value
   | _, [], w => .ok w
   | .record fs, .field f :: rest, w => do
     let inner ← setPath s ctx ((lookupField f fs).getD .null) rest w
@@ -154,12 +174,12 @@ def setPath (s : Store) (ctx : Ctx) : Value → List Step → Value → Except S
       if 0 ≤ n ∧ n.toNat < vs.length then do
         let inner ← setPath s ctx (vs.getD n.toNat .null) rest w
         return .list (vs.set n.toNat inner)
-      else throw s!"index {n} is out of range"
-    | v, k => throw s!"cannot assign into {v} at {k}"
-  | v, .field f :: _, _ => .error s!"cannot assign field '{f}' of {v}"
+      else throw (.outOfRange n)
+    | v, k => throw (.type s!"cannot assign into {v} at {k}")
+  | v, .field f :: _, _ => tyErr s!"cannot assign field '{f}' of {v}"
 
 /-- Read the value at a path. -/
-def readPath (s : Store) (ctx : Ctx) (p : Path) : Except String Value := do
+def readPath (s : Store) (ctx : Ctx) (p : Path) : Except Fault Value := do
   let v₀ ← eval s ctx (.var p.base)
   p.steps.foldlM (init := v₀) fun v st =>
     match st with
@@ -167,10 +187,10 @@ def readPath (s : Store) (ctx : Ctx) (p : Path) : Except String Value := do
     | .index i => do getIndex v (← eval s ctx i)
 
 /-- Assign at a path: the base must be a declared data item (system variables are read-only). -/
-def assignPath (s : Store) (ctx : Ctx) (p : Path) (w : Value) : Except String Store := do
-  if (sysVar s p.base).isSome then throw s!"'{p.base}' is read-only"
+def assignPath (s : Store) (ctx : Ctx) (p : Path) (w : Value) : Except Fault Store := do
+  if (sysVar s p.base).isSome then throw (.type s!"'{p.base}' is read-only")
   match lookupField p.base s.data with
-  | none => throw s!"'{p.base}' is not declared"
+  | none => throw (.undeclared p.base)
   | some v => return { s with data := setField p.base (← setPath s ctx v p.steps w) s.data }
 
 mutual
@@ -234,16 +254,20 @@ structure Loc where
 def Expr.ofSrc (t : String) : Expr := ⟨t, parseAst t, rfl⟩
 def Loc.ofSrc (t : String) : Loc := ⟨t, parsePath t, rfl⟩
 
-def err (m : String) : DmError := { message := m }
+/-- The datamodel error of a fault. -/
+def err (f : Fault) : DmError := { message := f.message }
+
+/-- The datamodel error of a type fault. -/
+def tyError (m : String) : DmError := err (.type m)
 
 /-- Evaluate an expression in a store, as a datamodel result. -/
 def evalE (s : Store) (ctx : Ctx) (e : Expr) : Except DmError Value :=
   match e.ast with
-  | .error m => .error (err s!"illegal expression '{e.src}': {m}")
+  | .error m => .error (tyError s!"illegal expression '{e.src}': {m}")
   | .ok a => (eval s ctx a).mapError err
 
 def locPath (l : Loc) : Except DmError Path :=
-  l.path.mapError fun m => err s!"illegal location '{l.src}': {m}"
+  l.path.mapError fun m => tyError s!"illegal location '{l.src}': {m}"
 
 end Harel.Native
 
@@ -253,7 +277,7 @@ open Harel.Core
 
 /-- The Native datamodel. -/
 -- @tg: implements:: [[openspec:native-datamodel#Native Values And Expressions]]
-def Native : Datamodel where
+@[reducible] def Native : Datamodel where
   Expr := Expr
   Loc := Loc
   Val := Value
@@ -262,7 +286,7 @@ def Native : Datamodel where
   evalCond s ctx e := (do
     match ← evalE s ctx e with
     | .bool b => return b
-    | v => throw (err s!"condition '{e.src}' is {v}, not a Boolean"), s)
+    | v => throw (tyError s!"condition '{e.src}' is {v}, not a Boolean"), s)
   evalExpr s ctx e := (evalE s ctx e, s)
   read s ctx l := ((do readPath s ctx (← locPath l) |>.mapError err), s)
   assign s ctx l v :=
@@ -274,7 +298,7 @@ def Native : Datamodel where
     match locPath l with
     | .error e => (.error e, s)
     | .ok p =>
-      if (sysVar s p.base).isSome then (.error (err s!"'{p.base}' is read-only"), s)
+      if (sysVar s p.base).isSome then (.error (tyError s!"'{p.base}' is read-only"), s)
       else if p.steps.isEmpty then (.ok (), { s with data := setField p.base v s.data })
       else match (assignPath s ctx p v).mapError err with
         | .ok s' => (.ok (), s')
@@ -284,7 +308,7 @@ def Native : Datamodel where
   evalContent s t := (.ok (contentValue t), s)
   items v := match v with
     | .list vs => .ok vs
-    | v => .error (err s!"{v} is not a list")
+    | v => .error (tyError s!"{v} is not a list")
   ofString := .str
   ofNat n := .int n
   toStr v := match v with

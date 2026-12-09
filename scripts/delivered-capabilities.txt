@@ -7,3 +7,4 @@ scxml-format
 datamodel
 system-layer
 conformance
+native-datamodel

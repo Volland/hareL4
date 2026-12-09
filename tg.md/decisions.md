@@ -794,3 +794,44 @@ Write a `confNative.xsl` and transform outside Lean. That would add a tool outsi
 
 </option>
 
+## Macrostep invariants from per-construct obligations
+
+`Harel.Core.Invariant` turns per-construct obligations (`Preserves`) into an invariant of whole macrosteps, so a datamodel proves only what each block, condition, body, `<data>`, `done.state`, `<invoke>` and `<donedata>` does.
+
+- motivated_by:: [[decisions#Dynamic Native datamodel with optional static types]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Step semantics]]
+
+The invariant is indexed by the event being processed, so a transition's obligation may assume an event it matches; this is what lets `_event.data` be typed by the transition's descriptors. `historyBody` is empty for a state that is not a history state, so no transition body counts as a block that runs on any event.
+
+<option id="generic" outcome="chosen">
+
+One generic lifting proof in the core, reusable by any datamodel and by later invariants (M5 property checking).
+
+</option>
+
+<option id="direct" outcome="rejected">
+
+A type-soundness proof by direct induction over `MacrostepN`: tied to Native and repeated for every new invariant.
+
+</option>
+
+## Type faults and value faults
+
+Every Native evaluation error is a type fault (message `type error: ...`) or a value fault (division by zero, index out of range, undeclared item); type soundness promises no type fault, and value faults still raise `error.execution`.
+
+- motivated_by:: [[decisions#Dynamic Native datamodel with optional static types]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Native datamodel]]
+
+A data item read before its state is entered is undeclared under late binding, which no static type can rule out, so it is a value fault. A typed store therefore says only that every *declared* typed item has its type. The dynamic type `any` is the top type: a value of type `any` can be stored and passed, but no field or operator of it can be used in typed content.
+
+<option id="undeclared-type" outcome="rejected">
+
+Undeclared items as type faults, with every typed item required in the store: false under late binding, and the empty initial store would not be typed.
+
+</option>
+
+<option id="no-faults" outcome="rejected">
+
+A type system that also rules out division by zero and out-of-range indexes: it would need refinement types.
+
+</option>

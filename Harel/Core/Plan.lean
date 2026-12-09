@@ -56,8 +56,9 @@ def initialBody (x : Fin c.n) : List (Action D) :=
   | some ini => ini.body
   | none => []
 
+/-- The content of a history state's default transition; nothing for any other state. -/
 def historyBody (h : Fin c.n) : List (Action D) :=
-  ((c.state h).transitions.head?.map (·.body)).getD []
+  if c.isHistory h then ((c.state h).transitions.head?.map (·.body)).getD [] else []
 
 end WFChart
 

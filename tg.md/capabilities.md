@@ -17,7 +17,7 @@ Delivered by change `m0-chart-model`: `Harel.Core.Chart`, `Harel.Core.Tree`, `Ha
 
 The relational spec (factored guard evaluation, DAG-kernel optimal sets), variants, per-flag errata, fuel-taking interpreter, legality, determinism and three-tier enabled events. Library `Harel.Core`, milestone [[roadmap#M0 Core]]. OpenSpec: `step-semantics`.
 
-Delivered by change `m0-step-semantics`: `Harel.Core.Select`, `Optimal`, `Plan`, `Step`, `Sound`, `Enabled`, `Declared`, `Errata` and `Legal`. The design is in [[decisions#Fuel counts stabilisation steps]], [[decisions#Transition domains computed once per microstep]] and [[decisions#Errata checked by kernel evaluation]].
+Delivered by change `m0-step-semantics`: `Harel.Core.Select`, `Optimal`, `Plan`, `Step`, `Sound`, `Enabled`, `Declared`, `Errata` and `Legal`. The design is in [[decisions#Fuel counts stabilisation steps]], [[decisions#Transition domains computed once per microstep]] and [[decisions#Errata checked by kernel evaluation]]. Change `m4-native-types` added `Harel.Core.Invariant` ([[decisions#Macrostep invariants from per-construct obligations]]).
 
 ## Termination
 
@@ -38,7 +38,7 @@ The design is in [[decisions#Failing datamodel operations return their store]] a
 
 hareL4's 6-value expression language (`null` absence), `LawfulDmCodec`, IRP vocabulary coverage, static types (`nullable τ`), typed event payloads and soundness. Library `Harel.Native`, milestones [[roadmap#M3 Native, system and IRP]] and [[roadmap#M4 Types]]. OpenSpec: `native-datamodel`.
 
-Change `m3-native-datamodel` delivered the dynamic part: `Harel.Native.Value`, `Syntax` and `Eval`, the `Native` datamodel and its codec named `native` ([[decisions#Native expressions keep their source]]). Static types follow in M4.
+Change `m3-native-datamodel` delivered the dynamic part: `Harel.Native.Value`, `Syntax` and `Eval`, the `Native` datamodel and its codec named `native` ([[decisions#Native expressions keep their source]]). Change `m4-native-types` delivered the static part: `Harel.Native.Types`, `Typing`, `Check` and `Soundness`, with the checker `check` and the theorems `check_iff`, `macrostep_sound`, `store_preserved` and `events_conform` ([[decisions#Type faults and value faults]]).
 
 ## System layer
 

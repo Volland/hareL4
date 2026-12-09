@@ -19,10 +19,12 @@ import Harel.Core.Declared
 import Harel.Core.Errata
 import Harel.Core.Legal
 import Harel.Core.Trace
+import Harel.Core.Invariant
 
 /-!
 # Harel.Core
 
 The chart IR, `WellFormed` and its decider, `WFChart` with compiled tables, the datamodel
-interface, the relational specification and the interpreter.
+interface, the relational specification and the interpreter, and the framework that lifts
+per-construct obligations to macrostep invariants (`Preserves`).
 -/
