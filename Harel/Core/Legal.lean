@@ -873,8 +873,8 @@ theorem settle_legal (v : Variant) (c : WFChart D) {m : Mach D c.n} {k : Nat} {m
     exact hc ▸ hL
 
 /-- Startup reaches a legal configuration. -/
-theorem start_legal (v : Variant) (c : WFChart D) (s : Snapshot D c.n)
-    (effs : List (Effect D.Val)) (h : Start v c s effs) : Legal c s.config := by
+theorem startFrom_legal (v : Variant) (c : WFChart D) (s₀ s : Snapshot D c.n)
+    (effs : List (Effect D.Val)) (h : StartFrom v c s₀ s effs) : Legal c s.config := by
   obtain ⟨k, hs⟩ := h
   cases hs with
   | @mk m₁ m₂ k' m' _ _ hset =>
@@ -921,6 +921,26 @@ theorem start_legal (v : Variant) (c : WFChart D) (s : Snapshot D c.n)
     rcases (hmem j).mp hjm with e | e
     · exact absurd e (hchild j x hj)
     · exact (hc j hj).mp e
+
+theorem start_legal (v : Variant) (c : WFChart D) (s : Snapshot D c.n)
+    (effs : List (Effect D.Val)) (h : Start v c s effs) : Legal c s.config :=
+  startFrom_legal v c _ s effs h
+
+/-- A macrostep from a legal configuration reaches a legal configuration. -/
+-- @tg: implements:: [[openspec:step-semantics#Legal Configurations]]
+theorem macrostep_legal (v : Variant) (c : WFChart D) (s s' : Snapshot D c.n) (e : Event D.Val)
+    (effs : List (Effect D.Val)) (h : Macrostep v c s e s' effs) (hL : Legal c s.config) :
+    Legal c s'.config := by
+  obtain ⟨k, h⟩ := h
+  cases h with
+  | notRunning _ => exact hL
+  | taken _ hr hm hset =>
+    apply settle_legal v c hset
+    apply microstep_legal v c _ _ _ hm
+    rw [← (runI_iff _ _ _ _).mp hr, runInstrs_config]; exact hL
+  | ignored _ hr hn hset =>
+    apply settle_legal v c hset
+    rw [noMicrostep_config v c _ _ _ hn, ← (runI_iff _ _ _ _).mp hr, runInstrs_config]; exact hL
 
 end Spec
 

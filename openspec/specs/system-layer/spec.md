@@ -6,7 +6,9 @@ Composes core sessions into a closed system with a logical clock, an external ev
 ## Requirements
 
 ### Requirement: System State
-`Harel.System` SHALL define a system state of session trees (each a core snapshot with unique session id and optional invoke id), a logical millisecond clock, a pending timer queue, and per-session external queues. It SHALL define both a relational `SystemStep` over `Harel.Core.Spec` (for system theorems) and a fuel-parameterised executable runner over `Harel.Core.Interp`.
+`Harel.System` SHALL define a system state of session trees (each a core snapshot with unique session id and optional invoke id), a logical millisecond clock, a pending timer queue, and per-session external queues. It SHALL define both a relational `SystemStep` over `Harel.Core.Spec` (for system theorems) and a fuel-parameterised executable runner over `Harel.Core.Interp`, and SHALL prove that every step the runner takes is a `SystemStep`.
+
+Theorem: `Harel.System.step_sound`
 
 #### Scenario: Effects performed by the system
 - **WHEN** a core macrostep returns a `send` effect with no delay targeting `#_scxml_<sessionid>` of another session
@@ -17,11 +19,15 @@ Composes core sessions into a closed system with a logical clock, an external ev
 - **THEN** the core places the event on the session's internal queue and returns no `send` effect for it
 
 ### Requirement: Event Routing
-The system layer SHALL route `<send>` targets of the SCXML Event I/O Processor: `#_internal`, `#_parent`, `#_<invokeid>` and `#_scxml_<sessionid>`. A send to an unreachable target SHALL place `error.communication` on the sender's internal queue, and an unsupported `type` SHALL place `error.execution`.
+The system layer SHALL route `<send>` targets of the SCXML Event I/O Processor: `#_internal`, `#_parent`, `#_<invokeid>` and `#_scxml_<sessionid>`. It SHALL give each session the targets it can reach, so that a send to an unreachable target places `error.communication` on the sender's internal queue during the macrostep that sends it. An unsupported `type` SHALL place `error.execution`.
 
 #### Scenario: Send to parent
 - **WHEN** an invoked child session sends to `#_parent`
 - **THEN** the event is placed on the parent session's external queue with `origin` and `invokeid` set
+
+#### Scenario: Unreachable target
+- **WHEN** a session sends to `#_scxml_foo`, which names no session, and then raises `foo`
+- **THEN** `error.communication` is processed before `foo`
 
 ### Requirement: Delays And Cancel
 Delays SHALL be converted to logical milliseconds. A delayed send SHALL be delivered when the clock reaches its due time, in order of due time and then send order. `<cancel>` SHALL remove a pending send of the same session with that identifier. The package SHALL prove that a cancelled send is never delivered.
@@ -51,11 +57,11 @@ Theorem: `Harel.System.no_done_after_cancel`
 - **THEN** that child session is cancelled and never delivers `done.invoke.<id>`
 
 ### Requirement: Other Invoke Types
-An `<invoke>` of any type other than SCXML SHALL be passed to a caller-supplied external handler. With no handler, it SHALL place `error.execution` on the invoking session's internal queue.
+An `<invoke>` of any type other than SCXML SHALL be passed to a caller-supplied external handler. With no handler, or when an SCXML invoke's chart cannot be resolved, `error.execution` SHALL be placed at the front of the invoking session's external queue, since the invocation starts after the macrostep.
 
 #### Scenario: HTTP invoke without handler
 - **WHEN** a chart invokes `type="http://www.w3.org/TR/scxml/#BasicHTTPEventProcessor"` and no handler is supplied
-- **THEN** `error.execution` is placed on the invoking session's internal queue
+- **THEN** `error.execution` is the next event the invoking session processes
 
 ### Requirement: Session Legality
 The package SHALL prove that every system step keeps every session of the tree in a legal configuration.

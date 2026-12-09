@@ -222,14 +222,14 @@ theorem microstep_complete (v : Variant) (c : WFChart D) (m m' : Mach D c.n) (ev
     (h : Spec.Microstep v c m ev m') : microstep v c m ev = (true, m') :=
   (microstep_iff v c m ev m').mp h
 
-/-- A session the interpreter starts is a specified start within the fuel. -/
-theorem start_sound (fuel : Nat) (v : Variant) (c : WFChart D) (s : Snapshot D c.n)
-    (effs : List (Effect D.Val)) (h : start fuel v c = .ok s effs) :
-    ∃ k, k ≤ fuel ∧ StartN v c k s effs := by
-  unfold start at h
-  match hs : settle v c fuel (startPost c (runInstrs c ⟨Snapshot.initial c, []⟩ (startInstrs c))
-      (runInstrs c (runInstrs c ⟨Snapshot.initial c, []⟩ (startInstrs c))
-        (startEntryInstrs v c (runInstrs c ⟨Snapshot.initial c, []⟩ (startInstrs c))))) with
+/-- A session the interpreter starts from `s₀` is a specified start within the fuel. -/
+theorem startFrom_sound (fuel : Nat) (v : Variant) (c : WFChart D) (s₀ s : Snapshot D c.n)
+    (effs : List (Effect D.Val)) (h : startFrom fuel v c s₀ = .ok s effs) :
+    ∃ k, k ≤ fuel ∧ StartFromN v c s₀ k s effs := by
+  unfold startFrom at h
+  match hs : settle v c fuel (startPost c (runInstrs c ⟨s₀, []⟩ (startInstrs c))
+      (runInstrs c (runInstrs c ⟨s₀, []⟩ (startInstrs c))
+        (startEntryInstrs v c (runInstrs c ⟨s₀, []⟩ (startInstrs c))))) with
   | some m =>
     simp only [hs, Result.ok.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
@@ -237,14 +237,26 @@ theorem start_sound (fuel : Nat) (v : Variant) (c : WFChart D) (s : Snapshot D c
     exact ⟨k, hk, .mk ((runI_iff _ _ _ _).mpr rfl) ((runI_iff _ _ _ _).mpr rfl) hset⟩
   | none => simp [hs] at h
 
+/-- A start from `s₀` taking `k` steps is computed with fuel `k` or more. -/
+theorem startFrom_complete (fuel k : Nat) (v : Variant) (c : WFChart D) (s₀ s : Snapshot D c.n)
+    (effs : List (Effect D.Val)) (h : StartFromN v c s₀ k s effs) (hk : k ≤ fuel) :
+    startFrom fuel v c s₀ = .ok s effs := by
+  obtain ⟨h₁, h₂, hset⟩ := h
+  unfold startFrom
+  rw [(runI_iff _ _ _ _).mp h₁]; dsimp only
+  rw [(runI_iff _ _ _ _).mp h₂, settle_complete v c hset fuel hk]
+
+/-- A session the interpreter starts is a specified start within the fuel. -/
+theorem start_sound (fuel : Nat) (v : Variant) (c : WFChart D) (s : Snapshot D c.n)
+    (effs : List (Effect D.Val)) (h : start fuel v c = .ok s effs) :
+    ∃ k, k ≤ fuel ∧ StartN v c k s effs :=
+  startFrom_sound fuel v c _ s effs h
+
 /-- A start taking `k` steps is computed with fuel `k` or more. -/
 theorem start_complete (fuel k : Nat) (v : Variant) (c : WFChart D) (s : Snapshot D c.n)
     (effs : List (Effect D.Val)) (h : StartN v c k s effs) (hk : k ≤ fuel) :
-    start fuel v c = .ok s effs := by
-  obtain ⟨h₁, h₂, hset⟩ := h
-  unfold start
-  rw [(runI_iff _ _ _ _).mp h₁]; dsimp only
-  rw [(runI_iff _ _ _ _).mp h₂, settle_complete v c hset fuel hk]
+    start fuel v c = .ok s effs :=
+  startFrom_complete fuel k v c _ s effs h hk
 
 /-- A macrostep the interpreter computes is a specified macrostep within the fuel. -/
 theorem macrostep_sound (fuel : Nat) (v : Variant) (c : WFChart D) (s s' : Snapshot D c.n)
@@ -311,6 +323,18 @@ theorem macrostep_deterministic (v : Variant) (c : WFChart D) (s : Snapshot D c.
   obtain ⟨k₂, h₂⟩ := h₂
   have e₁ := Interp.macrostep_complete (max k₁ k₂) k₁ v c s s₁ e f₁ h₁ (Nat.le_max_left ..)
   have e₂ := Interp.macrostep_complete (max k₁ k₂) k₂ v c s s₂ e f₂ h₂ (Nat.le_max_right ..)
+  rw [e₁] at e₂
+  simp only [Result.ok.injEq] at e₂
+  exact e₂
+
+/-- Startup from `s₀` reaches at most one snapshot and effect list. -/
+theorem startFrom_deterministic (v : Variant) (c : WFChart D) (s₀ s₁ s₂ : Snapshot D c.n)
+    (f₁ f₂ : List (Effect D.Val)) (h₁ : StartFrom v c s₀ s₁ f₁) (h₂ : StartFrom v c s₀ s₂ f₂) :
+    s₁ = s₂ ∧ f₁ = f₂ := by
+  obtain ⟨k₁, h₁⟩ := h₁
+  obtain ⟨k₂, h₂⟩ := h₂
+  have e₁ := Interp.startFrom_complete (max k₁ k₂) k₁ v c s₀ s₁ f₁ h₁ (Nat.le_max_left ..)
+  have e₂ := Interp.startFrom_complete (max k₁ k₂) k₂ v c s₀ s₂ f₂ h₂ (Nat.le_max_right ..)
   rw [e₁] at e₂
   simp only [Result.ok.injEq] at e₂
   exact e₂

@@ -44,6 +44,13 @@ Change `m3-native-datamodel` delivered the dynamic part: `Harel.Native.Value`, `
 
 Relational and fuel-bounded system steps: logical clock, timers, routing, cancel and per-instance `<invoke type="scxml">` child sessions. Library `Harel.System`, milestone [[roadmap#M3 Native, system and IRP]]. OpenSpec: `system-layer`.
 
+Change `m3-system-layer` delivered it:
+
+- `Harel.System.State` holds the session tree, the timers and the trace, with the relational `SystemStep` and the executable `step` and `run`.
+- `Harel.System.Theorems` proves `step_sound`, `step_legal`, `cancelled_never_delivered`, `doneInvoke_at_most_once` and `no_done_after_cancel`.
+
+The proofs rest on [[decisions#System changes go through guarded primitives]], and unreachable targets follow [[decisions#Unreachable targets fail inside the macrostep]].
+
 ## XML
 
 The total, proven parser and printer for the SCXML subset of XML 1.0, with decidable `WFXml` and `parse_print`. Library `Harel.Xml`, milestone [[roadmap#M1 XML and SCXML]]. OpenSpec: `xml`.

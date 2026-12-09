@@ -118,8 +118,12 @@ def sendRest (ctx : Ctx) (s : Send D) (sid : String) (exposed : Bool) : EM D Uni
     let shown := if exposed then some sid else none
     EM.modifyEx (·.enqueue { name := ev, type := .internal, sendid := shown, data := data })
   else
-    EM.modifyEx fun st => { (st.emit (.send ev target type sid delay data exposed)) with
-      sendIds := st.sendIds ++ [sid] }
+    -- An undeliverable target raises `error.communication` at once, on the internal queue.
+    EM.modifyEx fun st =>
+      if st.reaches target then
+        { (st.emit (.send ev target type sid delay data exposed)) with
+          sendIds := st.sendIds ++ [sid] }
+      else st.enqueue (commErrorEvent sid)
 
 /-- `<send>`: an undelayed send to `#_internal` is queued internally; any other send is an
 effect for the system layer. The id is generated (and stored at `idlocation`) first, so the

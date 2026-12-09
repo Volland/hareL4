@@ -103,9 +103,9 @@ def TResult.plain {n : Nat} : TResult D n → Result D n
 /-- `start` from the datamodel store `init` in session `sessionid`, also recording its
 microsteps. `start` is the case `init = D.init`, `sessionid = ""`; a datamodel whose store holds
 outside input (the Tape) starts from another store, and the system layer names the session. -/
-def startT (fuel : Nat) (v : Variant) (c : WFChart D) (init : D.Store) (sessionid : String) :
-    TResult D c.n :=
-  let m₁ := runInstrs c ⟨{ Snapshot.initial c with store := init, sessionid }, []⟩ (startInstrs c)
+def startT (fuel : Nat) (v : Variant) (c : WFChart D) (init : D.Store) (sessionid : String)
+    (peers : Option (List String) := none) : TResult D c.n :=
+  let m₁ := runInstrs c ⟨Snapshot.fresh c init sessionid peers, []⟩ (startInstrs c)
   let m₂ := runInstrs c m₁ (startEntryInstrs v c m₁)
   let m₃ := startPost c m₁ m₂
   match settleT v c fuel m₃ with
@@ -127,16 +127,21 @@ def macrostepT (fuel : Nat) (v : Variant) (c : WFChart D) (s : Snapshot D c.n)
       | none => .outOfFuel
   | _ => .ok s [] []
 
-/-- The traced start computes what `start` does. -/
+/-- The traced start from a store computes what `startFrom` does. -/
 -- @tg: implements:: [[openspec:step-semantics#Traced Interpreter]]
-theorem startT_plain (fuel : Nat) (v : Variant) (c : WFChart D) :
-    (startT fuel v c D.init "").plain = start fuel v c := by
-  have h : ({ Snapshot.initial c with store := D.init, sessionid := "" } : Snapshot D c.n) =
-    Snapshot.initial c := rfl
-  simp only [startT, start, h]
+theorem startT_plain_from (fuel : Nat) (v : Variant) (c : WFChart D) (init : D.Store)
+    (sid : String) (peers : Option (List String)) :
+    (startT fuel v c init sid peers).plain = startFrom fuel v c (Snapshot.fresh c init sid peers) := by
+  simp only [startT, startFrom]
   rw [← settleT_fst]
   generalize settleT v c fuel _ = o
   rcases o with _ | ⟨m, rs⟩ <;> rfl
+
+/-- The traced start computes what `start` does. -/
+-- @tg: implements:: [[openspec:step-semantics#Traced Interpreter]]
+theorem startT_plain (fuel : Nat) (v : Variant) (c : WFChart D) :
+    (startT fuel v c D.init "").plain = start fuel v c :=
+  startT_plain_from fuel v c D.init "" none
 
 /-- The traced macrostep computes what `macrostep` does. -/
 -- @tg: implements:: [[openspec:step-semantics#Traced Interpreter]]

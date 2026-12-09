@@ -731,3 +731,40 @@ Make the expression type the syntax tree, with a printer and a proof that parsin
 </option>
 
 The syntax follows ECMAScript closely enough that the IRP `conf:` vocabulary translates directly. `===` and `!==` read as `==` and `!=`, `null` is the only absence, and `+` adds integers or joins strings but never mixes them.
+
+## System changes go through guarded primitives
+
+Every change of a system goes through a few guarded primitives. For example, one ends a session only while it is live, and one cancels a send only while it is pending. The invariants `Good` and `AllLegal` are proved one primitive at a time.
+
+- motivated_by:: [[decisions#Effect-pure core with a separate system layer]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#System layer]]
+
+The primitives are `push`, `mapQueue`, `addTimer`, `cancelOne`, `fireOne`, `addPending`, `endOne`, `admit` and `setSession`. The effects of a step are folds of these primitives, so a new effect needs no new invariant proof unless it needs a new primitive.
+
+- **Notes:** the trace records each delivery, cancellation and session end.
+- **Numbers:** session and send numbers are never reused.
+- **Theorems:** together these give the system theorems as statements about the trace. A send cancelled once is never delivered later, and a session ends (`done` or `cancelled`) at most once.
+
+<option id="global-proof" outcome="rejected">
+
+Prove the theorems directly over the whole step function. Each effect, the subtree cancellation and the scheduler would then be argued together, and every change to routing would reopen the proofs.
+
+</option>
+
+## Unreachable targets fail inside the macrostep
+
+The core decides whether a `<send>` target is reachable, since it must raise `error.communication` during the macrostep. Before each start or macrostep the system gives the snapshot its `peers`.
+
+Outside a system `peers` is `none`, and every target is accepted.
+
+- motivated_by:: [[constraints#W3C IRP test suite]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#System layer]]
+
+IRP test 496 sends to `#_scxml_foo` and then raises `foo`, and expects `error.communication` first. The core already knows which invocations are active, so a target `#_<invokeid>` counts as reachable only while that invocation is active. A send to a child cancelled earlier in the same macrostep therefore fails.
+
+<option id="system-raises" outcome="rejected">
+
+Let the system detect unreachable targets after the macrostep and queue `error.communication` itself. The event would arrive after the session's internal events, or only after its next external event, and 496 would fail.
+
+</option>
+

@@ -185,10 +185,15 @@ def finish (c : WFChart D) (m : Mach D c.n) (cfg : SSet c.n) : Mach D c.n :=
   | (.ok v, st) => let m' := m.withEx st; ⟨{ m'.snap with status := .done v }, m'.effs⟩
   | (.error e, st) => let m' := m.withEx (st.raiseError e); ⟨{ m'.snap with status := .done none }, m'.effs⟩
 
-/-- The snapshot of a session before it starts. -/
-def Snapshot.initial (c : WFChart D) : Snapshot D c.n :=
+/-- The snapshot of a session before it starts, with datamodel store `init`, session id `sid`
+and the `<send>` targets `peers` the system layer reaches. -/
+def Snapshot.fresh (c : WFChart D) (init : D.Store) (sid : String)
+    (peers : Option (List String) := none) : Snapshot D c.n :=
   ⟨(SSet.empty c.n).insert c.root, Vector.replicate c.n (SSet.empty c.n),
-    (SSet.empty c.n).insert c.root, D.init, [], [], [], 0, 0, "", .running, SSet.empty c.n⟩
+    (SSet.empty c.n).insert c.root, init, [], [], [], 0, 0, sid, .running, SSet.empty c.n, peers⟩
+
+/-- The snapshot of a session before it starts, outside a system. -/
+def Snapshot.initial (c : WFChart D) : Snapshot D c.n := Snapshot.fresh c D.init ""
 
 /-- The startup instructions before the initial transition: every `<data>` item is declared
 unbound, then the initial values are evaluated and set in document order (all of them under early
@@ -290,12 +295,17 @@ inductive Settle (v : Variant) (c : WFChart D) : Mach D c.n → Nat → Mach D c
 /-- The start of a session in `k` steps: data, script, the initial transition, then
 stabilisation. -/
 -- @tg: implements:: [[openspec:step-semantics#Relational Specification]]
-inductive StartN (v : Variant) (c : WFChart D) : Nat → Snapshot D c.n → List (Effect D.Val) → Prop where
+inductive StartFromN (v : Variant) (c : WFChart D) (s₀ : Snapshot D c.n) :
+    Nat → Snapshot D c.n → List (Effect D.Val) → Prop where
   | mk {m₁ m₂ k m'} :
-      RunI c ⟨Snapshot.initial c, []⟩ (startInstrs c) m₁ →
+      RunI c ⟨s₀, []⟩ (startInstrs c) m₁ →
       RunI c m₁ (startEntryInstrs v c m₁) m₂ →
       Settle v c (startPost c m₁ m₂) k m' →
-      StartN v c k m'.snap m'.effs
+      StartFromN v c s₀ k m'.snap m'.effs
+
+/-- The start of a session outside a system, from `Snapshot.initial`. -/
+abbrev StartN (v : Variant) (c : WFChart D) : Nat → Snapshot D c.n → List (Effect D.Val) → Prop :=
+  StartFromN v c (Snapshot.initial c)
 
 /-- A macrostep in `k` steps: the external event is bound, `<finalize>` and forwarding run,
 the event's transitions are taken (if any), then the session stabilises. A session that is
@@ -309,6 +319,11 @@ inductive MacrostepN (v : Variant) (c : WFChart D) :
   | ignored {s e m₁ m₂ k m'} : s.status = .running →
       RunI c (Mach.bind ⟨s, []⟩ e) (externalInstrs c s e) m₁ →
       NoMicrostep v c m₁ (some e.name) m₂ → Settle v c m₂ k m' → MacrostepN v c s e (k + 1) m'.snap m'.effs
+
+/-- Startup from the fresh snapshot `s₀` reaches `s` with effects `effs`. -/
+def StartFrom (v : Variant) (c : WFChart D) (s₀ s : Snapshot D c.n) (effs : List (Effect D.Val)) :
+    Prop :=
+  ∃ k, StartFromN v c s₀ k s effs
 
 /-- Startup reaches `s` with effects `effs`. -/
 def Start (v : Variant) (c : WFChart D) (s : Snapshot D c.n) (effs : List (Effect D.Val)) : Prop :=
@@ -369,15 +384,21 @@ def settle (v : Variant) (c : WFChart D) : Nat → Mach D c.n → Option (Mach D
             | 0 => none
             | f + 1 => settle v c f m₂.clearInvoke
 
-/-- Start a session; `outOfFuel` when stabilisation needs more than `fuel` steps. -/
+/-- Start a session from the fresh snapshot `s₀`; `outOfFuel` when stabilisation needs more than
+`fuel` steps. -/
 -- @tg: implements:: [[openspec:step-semantics#Executable Interpreter]]
-def start (fuel : Nat) (v : Variant) (c : WFChart D) : Result D c.n :=
-  let m₁ := runInstrs c ⟨Snapshot.initial c, []⟩ (startInstrs c)
+def startFrom (fuel : Nat) (v : Variant) (c : WFChart D) (s₀ : Snapshot D c.n) : Result D c.n :=
+  let m₁ := runInstrs c ⟨s₀, []⟩ (startInstrs c)
   let m₂ := runInstrs c m₁ (startEntryInstrs v c m₁)
   let m₃ := startPost c m₁ m₂
   match settle v c fuel m₃ with
   | some m => .ok m.snap m.effs
   | none => .outOfFuel
+
+/-- Start a session outside a system; `outOfFuel` when stabilisation needs more than `fuel`
+steps. -/
+def start (fuel : Nat) (v : Variant) (c : WFChart D) : Result D c.n :=
+  startFrom fuel v c (Snapshot.initial c)
 
 /-- Process one external event; `outOfFuel` when stabilisation needs more than `fuel` steps.
 A session that is not running ignores events. -/

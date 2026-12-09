@@ -59,6 +59,10 @@ structure Snapshot (D : Datamodel) (n : Nat) where
   status : Status D.Val
   /-- States entered in the current macrostep, whose invocations start at its end. -/
   toInvoke : SSet n
+  /-- The `<send>` targets the system layer can deliver to, other than `#_internal`, the
+  session's own `#_scxml_` address and its active invocations' `#_<invokeid>`; `none` outside a
+  system, where every target is accepted. -/
+  peers : Option (List String) := none
 
 /-- The part of a snapshot executable content reads and writes. -/
 structure ExState (D : Datamodel) where
@@ -69,6 +73,7 @@ structure ExState (D : Datamodel) where
   sendCount : Nat
   invokeCount : Nat
   sessionid : String
+  peers : Option (List String) := none
 
 /-- The platform event `error.execution`. -/
 def errorEvent : Event D.Val := { name := "error.execution", type := .platform }
@@ -80,6 +85,21 @@ def errorEventOf (e : DmError) : Event D.Val :=
   { (errorEvent : Event D.Val) with
     sendid := e.sendid
     data := some (D.record [("kind", D.ofString "execution"), ("message", D.ofString e.message)]) }
+
+/-- The platform event `error.communication` for the `<send>` with id `sid`, which the session
+could not dispatch (W3C SCXML 6.2.4). -/
+def commErrorEvent (sid : String) : Event D.Val :=
+  { name := "error.communication", type := .platform, sendid := some sid,
+    data := some (D.record [("kind", D.ofString "communication")]) }
+
+/-- Whether a session in a system can dispatch to `target`: no target (its own external queue),
+`#_internal`, its own `#_scxml_` address, or one of the system's `peers`. Outside a system every
+target is dispatched. -/
+def ExState.reaches (st : ExState D) : Option String → Bool
+  | none => true
+  | some t => match st.peers with
+    | none => true
+    | some ps => t == "#_internal" || t == "#_scxml_" ++ st.sessionid || ps.contains t
 
 /-- Queue `error.execution` for the failed operation `e`. -/
 def ExState.raiseError (st : ExState D) (e : DmError) : ExState D :=
@@ -96,7 +116,8 @@ namespace Snapshot
 variable {n : Nat}
 
 def exState (s : Snapshot D n) (effs : List (Effect D.Val)) : ExState D :=
-  ⟨s.store, s.internal, effs, s.sendIds, s.sendCount, s.invokeCount, s.sessionid⟩
+  ⟨s.store, s.internal, effs, s.sendIds, s.sendCount, s.invokeCount, s.sessionid,
+    s.peers.map (· ++ s.invocations.map fun i => "#_" ++ i.invokeid)⟩
 
 def withEx (s : Snapshot D n) (st : ExState D) : Snapshot D n :=
   { s with
