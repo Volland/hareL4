@@ -166,11 +166,15 @@ def evalData (ctx : Ctx) (d : DataDecl D) : EM D (Option D.Val) :=
   | none, some ct => some <$> evalContent ctx ct
   | none, none => pure none
 
-/-- Initialise a `<data>` item; an error queues `error.execution` and leaves it unbound. -/
+/-- Declare a `<data>` item without a value, or set the initial value of one: an error queues
+`error.execution` and leaves the item as it was (declared, unbound). -/
 def runDeclare (ctx : Ctx) (d : DataDecl D) (st : ExState D) : ExState D :=
-  match EM.run (evalData ctx d) st with
-  | (.ok v, st') => (runEM (EM.dm (D.declare · d.id v)) st').1
-  | (.error _, st') => (runEM (EM.dm (D.declare · d.id none)) st'.raiseError).1
+  match d.expr, d.content with
+  | none, none => (runEM (EM.dm (D.declare · d.id none)) st).1
+  | _, _ =>
+    match EM.run (evalData ctx d) st with
+    | (.ok v, st') => (runEM (EM.dm (D.declare · d.id v)) st').1
+    | (.error e, st') => st'.raiseError e
 
 /-- Evaluate `<donedata>`. -/
 def evalDone (ctx : Ctx) : Option (DoneData D) → EM D (Option D.Val)
@@ -179,17 +183,17 @@ def evalDone (ctx : Ctx) : Option (DoneData D) → EM D (Option D.Val)
 
 /-- Raise `done.state.id` with evaluated donedata; on error queue `error.execution` first. -/
 def runDone (ctx : Ctx) (id : String) (dd : Option (DoneData D)) (st : ExState D) : ExState D :=
-  let ev (data : Option D.Val) : Event D.Val := { name := "done.state." ++ id, type := .internal, data := data }
+  let ev (data : Option D.Val) : Event D.Val := { name := "done.state." ++ id, type := .platform, data := data }
   match EM.run (evalDone ctx dd) st with
   | (.ok v, st') => st'.enqueue (ev v)
-  | (.error _, st') => st'.raiseError.enqueue (ev none)
+  | (.error e, st') => (st'.raiseError e).enqueue (ev none)
 
 /-- Evaluate and start an invocation. -/
 def evalInvoke (ctx : Ctx) (inv : Invoke D) (s : String) :
     EM D (String × Option String × Option String × Option D.Val) := do
   let type ← evalOpt ctx inv.type
   let src ← evalOpt ctx inv.src
-  let id ← evalIdSpec ctx (s ++ ".") inv.id
+  let (id, _) ← evalIdSpec ctx (freshInvokeId s) inv.id
   let data ← evalPayload ctx inv.namelist inv.params inv.content
   return (id, type, src, data)
 
@@ -208,7 +212,7 @@ def runInstr (c : WFChart D) (m : Mach D c.n) : Instr D c.n → Mach D c.n
     | (.ok (id, type, src, data), st') =>
       let m' := m.withEx (st'.emit (.invoke id type src data inv.autoforward))
       { m' with snap := { m'.snap with invocations := m'.snap.invocations ++ [⟨id, s, k, inv.autoforward⟩] } }
-    | (.error _, st') => m.withEx st'.raiseError
+    | (.error e, st') => m.withEx (st'.raiseError e)
 
 def runInstrs (c : WFChart D) (m : Mach D c.n) (is : List (Instr D c.n)) : Mach D c.n :=
   is.foldl (runInstr c) m

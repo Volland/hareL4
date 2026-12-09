@@ -66,7 +66,7 @@ Structure literals with `wf!` and the `statechart` DSL. Library `Harel.Dsl`, mil
 
 The native IRP run with its manifest, the `harel-oracle` differential tool and the vertep migration gate. Library `Harel.Conformance`, milestones [[roadmap#M2 Tape and vertep differential]] and [[roadmap#M3 Native, system and IRP]]. OpenSpec: `conformance`.
 
-Change `m2-tape-differential` delivered `harel-oracle` and its format in `docs/harel-oracle.md`. It replays vertep's recorded corpus in `Tests/oracle/` and agrees with it, which passes the migration gate. The traced interpreter it relies on is [[decisions#Traced interpreter beside the plain one]]. The native IRP run and its manifest follow in M3.
+Change `m2-tape-differential` delivered `harel-oracle` and its format in `docs/harel-oracle.md`. It replays vertep's recorded corpus in `Tests/oracle/` and agrees with it, which passes the migration gate. The traced interpreter it relies on is [[decisions#Traced interpreter beside the plain one]]. Change `m2-irp-differential` replays vertep's whole recorded IRP suite in `Tests/oracle/irp/` in CI, against a baseline ([[decisions#Whole-suite differential with a baseline]]). The native IRP run and its manifest follow in M3.
 
 ## Verification hygiene
 

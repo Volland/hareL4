@@ -27,13 +27,14 @@ def Null : Datamodel where
   Store := Unit
   init := ()
   evalCond s ctx e := match e with | .inState id => (.ok (ctx.inState id), s)
-  evalExpr s _ _ := (.error ⟨"the null datamodel has no expressions"⟩, s)
+  evalExpr s _ _ := (.error { message := "the null datamodel has no expressions" }, s)
   read _ _ l := nomatch l
   assign _ _ l _ := nomatch l
   bindLoc _ l _ := nomatch l
-  declare s _ _ := (.error ⟨"the null datamodel has no data"⟩, s)
+  declare s _ _ := (.error { message := "the null datamodel has no data" }, s)
   bindEvent s _ := s
-  items _ := .error ⟨"the null datamodel has no arrays"⟩
+  items _ := .error { message := "the null datamodel has no arrays" }
+  evalContent s _ := (.ok (), s)
   ofString _ := ()
   ofNat _ := ()
   toStr _ := none

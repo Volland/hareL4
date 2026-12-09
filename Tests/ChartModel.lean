@@ -15,12 +15,13 @@ def Toy : Datamodel where
   init := []
   evalCond s _ e := (.ok (e != 0), s)
   evalExpr s _ e := (.ok e, s)
-  read s _ l := match s.lookup l with | some v => (.ok v, s) | none => (.error ⟨"undeclared"⟩, s)
-  assign s _ l v := if (s.lookup l).isSome then (.ok (), (l, v) :: s) else (.error ⟨"undeclared"⟩, s)
+  read s _ l := match s.lookup l with | some v => (.ok v, s) | none => (.error { message := "undeclared" }, s)
+  assign s _ l v := if (s.lookup l).isSome then (.ok (), (l, v) :: s) else (.error { message := "undeclared" }, s)
   bindLoc s l v := (.ok (), (l, v) :: s)
   declare s id v := (.ok (), (id, v.getD 0) :: s)
   bindEvent s _ := s
   items _ := .ok []
+  evalContent s _ := (.ok 0, s)
   ofString _ := 0
   ofNat n := n
   toStr _ := none

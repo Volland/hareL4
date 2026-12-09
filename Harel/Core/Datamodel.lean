@@ -12,6 +12,8 @@ namespace Harel.Core
 /-- A runtime error of a datamodel operation; the core turns it into `error.execution`. -/
 structure DmError where
   message : String
+  /-- The id of the `<send>` that failed, which its `error.execution` carries (W3C SCXML 5.10.1). -/
+  sendid : Option String := none
 deriving DecidableEq, Repr, Inhabited
 
 /-- SCXML event types (`_event.type`). -/
@@ -65,6 +67,9 @@ structure Datamodel where
   declare : Store → String → Option Val → Except DmError Unit × Store
   /-- Bind `_event`. -/
   bindEvent : Store → Event Val → Store
+  /-- The value of inline `<content>` text, which the datamodel interprets (W3C SCXML B.2: the
+  ECMAScript datamodel reads JSON, for example). -/
+  evalContent : Store → String → Except DmError Val × Store
   /-- The items a `<foreach array>` value iterates over. -/
   items : Val → Except DmError (List Val)
   /-- A string as a value (inline `<content>`, generated ids, `_sessionid`). -/

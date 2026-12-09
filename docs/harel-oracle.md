@@ -71,14 +71,19 @@ hareL4 asks its datamodel slightly different questions, so it translates the req
 | `SetEvent EVENT` | bind the event |
 | `EvalCond {expr}` where `expr` is exactly `In('id')` | none: the core answers `In` from the configuration |
 | `EvalCond {expr}` (any other expression) | a condition |
-| `EvalValue {expr}` | an expression |
+| `EvalValue {expr}` = x, then `AssignValue {location, value: x}` | a `<data>` initial value: the expression, then the declaration of `location` with x |
+| `EvalContent {content}` = x, then `AssignValue {location, value: x}` | the same, for `<data>` given by its text content |
+| `EvalValue {expr}` (otherwise) | an expression |
+| `Declare {id}` | a declaration with no value (every `<data>` item is first declared unbound) |
 | `AssignExpr {location, expr}` | the expression, whose value stands for `expr`, then the assignment; an error answer goes to the assignment |
-| `Declare {id}` then `AssignExpr {id, expr}` | `<data id expr>`: the expression, then the declaration of its value; on error, the expression fails and the item is declared with no value |
-| `Declare {id}` | a declaration with no value |
-| `AssignValue {location, value}` | an assignment |
+| `AssignValue {location, value}` (otherwise) | an assignment, such as a generated id stored at `idlocation` |
 | `BindVar {name, value}` | a `<foreach>` binding |
 | `ForeachItems {array}` | the array expression, answered by its items |
-| `EvalContent`, `IsLocation`, `ExecScript`, `Restore` | no counterpart: the record fails |
+| `EvalContent {content}` (otherwise) | the text of a `<content>` |
+| `ExecScript {script}` | the script as an expression; a `Unit` answer is `Undefined` |
+| `IsLocation`, `Restore` | no counterpart: the record fails |
+
+Numbers are compared by value: `{"Number": 1.0}` and `{"Number": 1}` are the same value.
 
 A replayed step must make exactly the translated requests, in order, and read every entry. Each
 of these makes the record fail, and the error names the entry's position and both requests:
@@ -111,9 +116,12 @@ For each record hareL4 writes:
   is empty once the session has terminated.
 - **`effects`** are the step's effects, in order:
   - `Log {label, value}`
-  - `Send {sendid, event, target, type_, delay_ms}`
+  - `Send {sendid, event, target, type_, delay_ms}`. The event has `type_` `External`, `origin`
+    `#_scxml_<sessionid>`, `origintype` the SCXML I/O processor's URI, and `sendid` only when the
+    author gave `id` or `idlocation`.
   - `Cancel {sendid}`
-  - `Invoke {invokeid, type_, src, params, autoforward}`
+  - `Invoke {invokeid, type_, src, params, autoforward, state, content}`, where `state` is the
+    invoking state, `content` is `null` and `params` is `"Undefined"` when there are none.
   - `CancelInvoke {invokeid}`
   - `Forward {invokeid, event}`
 
@@ -127,9 +135,38 @@ Traces are compared as JSON: numbers by value, object keys in any order, and arr
 
 ## What is checked today
 
-vertep's recorded corpus (`Tests/oracle/`: IRP tests 144 with ECMAScript and 436 with the null
-datamodel) replays and agrees under `appendixD`. `Tests/Oracle.lean` checks this.
+`Tests/oracle/irp/` holds vertep's whole recorded IRP corpus: every test of its committed suite,
+for every datamodel and start it is run with (405 documents). CI replays it under `appendixD`:
 
-Some effect encodings have not been compared against any recording yet: the `Send` event fields,
-and `Invoke`, which leaves out vertep's `state` and `content`. A record that exercises them may
-show a difference that needs resolving.
+```
+lake build harel-oracle
+python3 scripts/differential.py Tests/oracle/irp --baseline Tests/oracle/irp/baseline.tsv
+```
+
+289 documents agree. Every other document is listed in `baseline.tsv` with its outcome, a
+category and the reason. The run fails if a document outside the baseline does not agree, or if
+a listed document's outcome changes, so a fix must also remove its baseline line.
+
+| category | documents | why they do not agree |
+|---|---|---|
+| `vertep-rejected` | 32 | vertep refused the document (the `xpath` datamodel, an unloadable `src`), so there is nothing to replay |
+| `m3-inline-document` | 68 | `<invoke><content>` holds an inline `<scxml>` child document, which the chart IR cannot hold yet |
+| `m3-host-content` | 4 | vertep's host puts the `src` child document into the `Invoke` effect |
+| `m3-data-src` | 4 | `<data src="file:…">` is loaded by vertep's host |
+| `m3-communication` | 4 | `error.communication` for an unreachable target comes from the system layer |
+| `assign-content` | 2 | `<assign>` with child content instead of `expr` (test 288) |
+| `xml-values` | 2 | XML markup as a `<data>` or `<content>` value (tests 557 and 561) |
+
+The `m3-` categories belong to the native system (M3). The last two are chart IR extensions not
+yet taken on. Agreement is about traces, not about passing the test: of the 31 tests vertep itself
+fails, hareL4 agrees with it on 25 and the other 6 are in the baseline.
+
+`tools/vertep-records/` regenerates the corpus from a vertep checkout next to this one
+(`../vertep`):
+
+```
+cd tools/vertep-records && cargo run --release -- ../../Tests/oracle/irp
+```
+
+`Tests/oracle/` also keeps two small recordings (IRP tests 144 with ECMAScript and 436 with the
+null datamodel) that `Tests/Oracle.lean` replays on every test run.

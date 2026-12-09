@@ -57,12 +57,12 @@ theorem requests_declared (v : Variant) (c : WFChart D) :
     (∀ (s : Snapshot D c.n) cands S cfg d, Instr.declare cfg d ∈ (mkPlan v c s cands S).instrs →
       c.1.binding = .late ∧ ∃ st, s.entered.mem st = false ∧ d ∈ (c.state st).data) := by
   refine ⟨fun cfg d h => ?_, fun m₁ cfg d h => ?_, fun s cands S cfg d h => ?_⟩
-  · simp only [startInstrs, List.mem_append, List.mem_flatMap, List.mem_map] at h
-    rcases h with ⟨s, -, d', hd', he⟩ | h
+  · simp only [startInstrs, List.mem_append, List.mem_flatMap, List.mem_map, List.mem_filter] at h
+    rcases h with (⟨s, -, d', hd', he⟩ | ⟨s, -, d', ⟨hd', -⟩, he⟩) | h
     · refine ⟨s, d', hd', ?_⟩
-      split at he
-      · simp only [Instr.declare.injEq] at he; rw [he.2]
-      · simp only [Instr.declare.injEq] at he; rw [← he.2]
+      simp only [Instr.declare.injEq] at he; rw [← he.2]
+    · refine ⟨s, d', hd', ?_⟩
+      simp only [Instr.declare.injEq] at he; rw [he.2]
     · split at h <;> simp at h
   · exact c.declare_mem_entryInstrs v _ _ _ cfg d h
   · simp only [mkPlan, List.mem_append, List.mem_map] at h

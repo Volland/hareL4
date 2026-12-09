@@ -19,7 +19,7 @@ def chartOf (s : String) : Option (WFChart (Tape "ecmascript")) :=
 /-- Start a session from a tape: the active state ids and the entries consumed, or the error. -/
 def startWith (s : String) (t : List Entry) : Option (Except ReplayError (List String × Nat)) :=
   (chartOf s).map fun c =>
-    match replayStart 100 .prose c t with
+    match replayStart 100 .prose c "" t with
     | .ok r => .ok (r.snap.config.toList.map (fun i => (c.state i).id), (tapeOf r.snap).pos)
     | .error e => .error e
 
@@ -61,12 +61,15 @@ def guarded : String :=
 #guard okWith (startWith (doc "<state id=\"a\"><transition cond=\"In('a')\" target=\"b\"/></state><state id=\"b\"/>") [])
   ["", "b"] 0
 
+def errBoom : Event TVal :=
+  { name := "error.execution", type := .platform, data := some (.obj [("kind", .str "execution"), ("message", .str "boom")]) }
+
 -- An error answer consumes its entry and becomes `error.execution`, whose binding is the next
 -- request.
 -- @tg: verifies:: [[openspec:datamodel#Datamodel Interface#Failing operation keeps its store]]
 #guard okWith (startWith (doc ("<state id=\"a\"><onentry><log expr=\"bad\"/></onentry>" ++
     "<transition event=\"error.execution\" target=\"b\"/></state><state id=\"b\"/>"))
-  [⟨.expr "bad", .error "boom"⟩, ⟨.event { name := "error.execution", type := .platform }, .unit⟩])
+  [⟨.expr "bad", .error "boom"⟩, ⟨.event errBoom, .unit⟩])
   ["", "b"] 2
 
 -- @tg: verifies:: [[openspec:datamodel#Tape Replay Determinism#Equal tapes]]
@@ -80,10 +83,42 @@ example (c : WFChart (Tape "ecmascript")) (s : Snapshot (Tape "ecmascript") c.n)
 
 -- The traced interpreter computes what the interpreter does.
 -- @tg: verifies:: [[openspec:step-semantics#Traced Interpreter#Same result]]
-example (D : Datamodel) (c : WFChart D) : (startT 10 .prose c D.init).plain = start 10 .prose c :=
+example (D : Datamodel) (c : WFChart D) : (startT 10 .prose c D.init "").plain = start 10 .prose c :=
   startT_plain 10 .prose c
 example (D : Datamodel) (c : WFChart D) (s : Snapshot D c.n) (e : Event D.Val) :
     (macrostepT 10 .prose c s e).plain = macrostep 10 .prose c s e :=
   macrostepT_plain 10 .prose c s e
+
+-- Every `<data>` item is declared unbound first; initial values follow in document order.
+-- @tg: verifies:: [[openspec:datamodel#Errors Become Events#Data declared before values]]
+#guard okWith (startWith (doc ("<datamodel><data id=\"a\" expr=\"1\"/><data id=\"b\"/>" ++
+    "<data id=\"c\">text</data></datamodel><state id=\"s\"/>"))
+  [⟨.declare "a" none, .unit⟩, ⟨.declare "b" none, .unit⟩, ⟨.declare "c" none, .unit⟩,
+   ⟨.expr "1", .value (.num 1 0)⟩, ⟨.declare "a" (some (.num 1 0)), .unit⟩,
+   ⟨.content "text", .value (.str "text")⟩, ⟨.declare "c" (some (.str "text")), .unit⟩])
+  ["", "s"] 7
+
+def doneP : Event TVal := { name := "done.state.p", type := .platform }
+
+-- @tg: verifies:: [[openspec:step-semantics#Platform Events#done.state is a platform event]]
+#guard okWith (startWith (doc ("<state id=\"p\"><final id=\"f\"/>" ++
+    "<transition event=\"done.state.p\" target=\"b\"/></state><state id=\"b\"/>"))
+  [⟨.event doneP, .unit⟩]) ["", "b"] 1
+
+-- The generated id is stored at `idlocation` before anything else of the `<send>` is evaluated.
+-- @tg: verifies:: [[openspec:step-semantics#Generated Identifiers#Generated send ids]]
+#guard okWith (startWith (doc "<state id=\"a\"><onentry><send event=\"t\" idlocation=\"v\"/></onentry></state>")
+  [⟨.assign "v" (.str "send.1"), .unit⟩]) ["", "a"] 1
+
+def errSend : Event TVal :=
+  { name := "error.execution", type := .platform, sendid := some "send.1",
+    data := some (.obj [("kind", .str "execution"), ("message", .str "execution error")]) }
+
+-- A send of an unsupported type fails after its id is generated, and the error names the id.
+-- @tg: verifies:: [[openspec:step-semantics#Platform Events#Failing send names its id]]
+#guard okWith (startWith (doc ("<state id=\"a\"><onentry><send event=\"t\" idlocation=\"v\" " ++
+    "type=\"http://example.org/other\"/></onentry>" ++
+    "<transition event=\"error.execution\" target=\"b\"/></state><state id=\"b\"/>"))
+  [⟨.assign "v" (.str "send.1"), .unit⟩, ⟨.event errSend, .unit⟩]) ["", "b"] 2
 
 end TapeTests

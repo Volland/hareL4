@@ -39,7 +39,7 @@ def runOn {D : Datamodel} (v : Variant) (c : WFChart D) (evs : List (Event D.Val
 
 def sends {V : Type} : List (Effect V) → List (String × Option String × String × Nat)
   | [] => []
-  | .send e _ _ id d _ :: r => (e, none, id, d) :: sends r
+  | .send e _ _ id d _ _ :: r => (e, none, id, d) :: sends r
   | _ :: r => sends r
 
 -- @tg: verifies:: [[openspec:step-semantics#Effect-Pure Session#Delayed send is an effect]]
@@ -151,12 +151,13 @@ def Pay : Datamodel where
   init := none
   evalCond s _ _ := (.ok (decide (0 < s.getD 0)), s)
   evalExpr s _ _ := (.ok (s.getD 0), s)
-  read s _ _ := (.error ⟨"undeclared"⟩, s)
-  assign s _ _ _ := (.error ⟨"undeclared"⟩, s)
-  bindLoc s _ _ := (.error ⟨"undeclared"⟩, s)
+  read s _ _ := (.error { message := "undeclared" }, s)
+  assign s _ _ _ := (.error { message := "undeclared" }, s)
+  bindLoc s _ _ := (.error { message := "undeclared" }, s)
   declare s _ _ := (.ok (), s)
   bindEvent _ e := e.data
   items _ := .ok []
+  evalContent s _ := (.ok 0, s)
   ofString _ := 0
   ofNat n := n
   toStr _ := none
@@ -213,5 +214,59 @@ example : Nat → Variant → WFChart Null → Result Null plainChart.n := fun f
   Interp.start f v plainChart
 example {D : Datamodel} : (fuel : Nat) → (v : Variant) → (c : WFChart D) → Snapshot D c.n →
     Event D.Val → Result D c.n := Interp.macrostep
+
+/-- The send effects' ids, and whether each is exposed as the events' `sendid`. -/
+def sendIdsOf {V : Type} : List (Effect V) → List (String × Bool)
+  | [] => []
+  | .send _ _ _ id _ _ x :: r => (id, x) :: sendIdsOf r
+  | _ :: r => sendIdsOf r
+
+-- Generated ids are numbered from 1 per session; an author-named id is the events' `sendid`.
+-- @tg: verifies:: [[openspec:step-semantics#Generated Identifiers#Author-named id is the sendid]]
+def generated : WFChart Null := ⟨{ states := [
+  atomic "a" [{ events := ["go"], targets := ["b"], body := [
+    .send { event := some (.lit "t") }, .send { event := some (.lit "u"), id := .lit "x" },
+    .send { event := some (.lit "v") }] }],
+  atomic "b"] }, by decide⟩
+#guard (runOn .prose generated [ext "go"]).map (fun r => sendIdsOf r.2) ==
+  some [("send.1", false), ("x", true), ("send.2", false)]
+
+def sendChart (type target : Option String) : Chart Null := { states := [
+  atomic "a" [{ events := ["go"], targets := ["b"], body := [
+    .send { event := some (.lit "t"), type := type.map .lit, target := target.map .lit }] }],
+  atomic "b" [{ events := ["error.execution"], targets := ["err"] }],
+  atomic "err"] }
+def otherType : WFChart Null := ⟨sendChart (some "http://example.org/other") none, by decide⟩
+def noWhere : WFChart Null := ⟨sendChart none (some "nowhere"), by decide⟩
+def toParent : WFChart Null := ⟨sendChart (some "scxml") (some "#_parent"), by decide⟩
+
+-- @tg: verifies:: [[openspec:step-semantics#SCXML Event I/O Processor#Unsupported send type]]
+#guard (runOn .prose otherType [ext "go"]).map
+  (fun r => (r.1, sends r.2)) == some (["", "err"], [])
+-- @tg: verifies:: [[openspec:step-semantics#SCXML Event I/O Processor#Unsupported target]]
+#guard (runOn .prose noWhere [ext "go"]).map
+  (fun r => (r.1, sends r.2)) == some (["", "err"], [])
+#guard (runOn .prose toParent [ext "go"]).map
+  (fun r => (r.1, sends r.2)) == some (["", "b"], [("t", none, "send.1", 0)])
+
+-- @tg: verifies:: [[openspec:step-semantics#Effect-Pure Session#Delay with no whole part]]
+#guard parseDelay ".5s" == some 500 && parseDelay "1.5s" == some 1500 && parseDelay "." == none
+
+/-- The `uninvoke` effects' ids. -/
+def uninvokes {V : Type} : List (Effect V) → List String
+  | [] => []
+  | .uninvoke i :: r => i :: uninvokes r
+  | _ :: r => uninvokes r
+
+def invoking : WFChart Null := ⟨{ states := [
+  .mk "a" .state none [{ events := ["done.invoke"], targets := ["b"] }, { events := ["leave"], targets := ["b"] }]
+    [] [] [] [] [{ type := some (.lit "scxml") }] none [],
+  atomic "b"] }, by decide⟩
+
+def doneA : Event Null.Val := { name := "done.invoke.a.1", type := .external, invokeid := some "a.1" }
+
+-- @tg: verifies:: [[openspec:step-semantics#Finished Invocations#Done invocation is not cancelled]]
+#guard (runOn .prose invoking [doneA]).map (fun r => (r.1, uninvokes r.2)) == some (["", "b"], [])
+#guard (runOn .prose invoking [ext "leave"]).map (fun r => (r.1, uninvokes r.2)) == some (["", "b"], ["a.1"])
 
 end StepSemanticsTests

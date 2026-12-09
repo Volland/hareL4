@@ -45,6 +45,7 @@ inductive Req where
   | bindLoc (loc : String) (v : TVal)
   | declare (id : String) (v : Option TVal)
   | event (e : Event TVal)
+  | content (text : String)
 deriving BEq, Repr
 
 /-- The recorded answer to a request. -/
@@ -86,24 +87,31 @@ def latch (s : Store) (f : Fault) : Store :=
 
 end Store
 
+/-- Whether entry request `e` answers request `r`: they are equal, or `r` reads a location and `e`
+evaluates the same text as an expression (engines that read locations by evaluating them). -/
+def Req.answers (e r : Req) : Bool :=
+  e == r || match e, r with
+    | .expr x, .read y => x == y
+    | _, _ => false
+
 /-- Run request `r` against the tape and read its answer with `f`. A matching entry is consumed;
 an `error` answer is an SCXML runtime error. A missing or different entry, or an answer that
 does not fit, latches a fault; after a fault no entry is consumed. -/
 def op {α : Type} (s : Store) (r : Req) (f : Ans → Option α) : Except DmError α × Store :=
   match s.fault with
-  | some _ => (.error ⟨"tape fault"⟩, s)
+  | some _ => (.error { message := "tape fault" }, s)
   | none =>
     match s.tape with
-    | [] => (.error ⟨"tape exhausted"⟩, s.latch (.exhausted s.pos r))
+    | [] => (.error { message := "tape exhausted" }, s.latch (.exhausted s.pos r))
     | e :: rest =>
-      if e.req == r then
+      if e.req.answers r then
         let s' := { s with tape := rest, pos := s.pos + 1 }
         match e.ans with
-        | .error m => (.error ⟨m⟩, s')
+        | .error m => (.error { message := m }, s')
         | a => match f a with
           | some x => (.ok x, s')
-          | none => (.error ⟨"bad tape answer"⟩, s'.latch (.badAnswer s.pos r a))
-      else (.error ⟨"tape mismatch"⟩, s.latch (.mismatch s.pos e.req r))
+          | none => (.error { message := "bad tape answer" }, s'.latch (.badAnswer s.pos r a))
+      else (.error { message := "tape mismatch" }, s.latch (.mismatch s.pos e.req r))
 
 def unitAns : Ans → Option Unit
   | .unit => some ()
@@ -149,7 +157,8 @@ def TapeDm : Datamodel where
   bindEvent s ev := (op s (.event ev) unitAns).2
   items v := match v with
     | .arr vs => .ok vs
-    | _ => .error ⟨"not an array"⟩
+    | _ => .error { message := "not an array" }
+  evalContent s t := op s (.content t) valAns
   ofString := .str
   ofNat k := .num k 0
   toStr v := match v with

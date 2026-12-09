@@ -32,7 +32,7 @@ deriving DecidableEq, Repr
 /-- What a step asks the outside world to do. -/
 inductive Effect (V : Type) where
   | send (event : String) (target : Option String) (type : Option String) (sendid : String)
-      (delay : Nat) (data : Option V)
+      (delay : Nat) (data : Option V) (exposed : Bool)
   | cancel (sendid : String)
   | invoke (invokeid : String) (type : Option String) (src : Option String) (data : Option V)
       (autoforward : Bool)
@@ -50,7 +50,12 @@ structure Snapshot (D : Datamodel) (n : Nat) where
   internal : List (Event D.Val)
   invocations : List (Invocation n)
   sendIds : List String
-  nextId : Nat
+  /-- Ids generated so far for `<send>` and for `<invoke>`: the next ones are numbered from these
+  plus one. -/
+  sendCount : Nat
+  invokeCount : Nat
+  /-- The session's `_sessionid`, which prefixes generated send ids; the system layer sets it. -/
+  sessionid : String
   status : Status D.Val
   /-- States entered in the current macrostep, whose invocations start at its end. -/
   toInvoke : SSet n
@@ -61,14 +66,24 @@ structure ExState (D : Datamodel) where
   internal : List (Event D.Val)
   effects : List (Effect D.Val)
   sendIds : List String
-  nextId : Nat
+  sendCount : Nat
+  invokeCount : Nat
+  sessionid : String
 
 /-- The platform event `error.execution`. -/
 def errorEvent : Event D.Val := { name := "error.execution", type := .platform }
 
-/-- Queue `error.execution`. -/
-def ExState.raiseError (st : ExState D) : ExState D :=
-  { st with internal := st.internal ++ [errorEvent] }
+/-- `error.execution` for a failed operation: it carries the id of a failed `<send>`, and the
+data `{kind: "execution", message}` (platform data, which W3C SCXML 5.10.1 allows). -/
+-- @tg: implements:: [[openspec:step-semantics#Platform Events]]
+def errorEventOf (e : DmError) : Event D.Val :=
+  { (errorEvent : Event D.Val) with
+    sendid := e.sendid
+    data := some (D.record [("kind", D.ofString "execution"), ("message", D.ofString e.message)]) }
+
+/-- Queue `error.execution` for the failed operation `e`. -/
+def ExState.raiseError (st : ExState D) (e : DmError) : ExState D :=
+  { st with internal := st.internal ++ [errorEventOf (D := D) e] }
 
 def ExState.enqueue (st : ExState D) (e : Event D.Val) : ExState D :=
   { st with internal := st.internal ++ [e] }
@@ -81,10 +96,12 @@ namespace Snapshot
 variable {n : Nat}
 
 def exState (s : Snapshot D n) (effs : List (Effect D.Val)) : ExState D :=
-  ⟨s.store, s.internal, effs, s.sendIds, s.nextId⟩
+  ⟨s.store, s.internal, effs, s.sendIds, s.sendCount, s.invokeCount, s.sessionid⟩
 
 def withEx (s : Snapshot D n) (st : ExState D) : Snapshot D n :=
-  { s with store := st.store, internal := st.internal, sendIds := st.sendIds, nextId := st.nextId }
+  { s with
+    store := st.store, internal := st.internal, sendIds := st.sendIds,
+    sendCount := st.sendCount, invokeCount := st.invokeCount }
 
 end Snapshot
 
@@ -106,7 +123,7 @@ def parseDelay (s : String) : Option Nat :=
     match body.splitOn '.' with
     | [w] => if digits w then some (num w * scale) else none
     | [w, f] =>
-      if digits w && digits f then
+      if (w.isEmpty || digits w) && digits f then
         let f3 := (f ++ ['0', '0', '0']).take 3
         some (num w * scale + num f3 * scale / 1000)
       else none

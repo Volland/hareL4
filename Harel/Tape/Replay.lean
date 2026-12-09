@@ -48,9 +48,9 @@ def finished {n : Nat} : TResult (Tape lang) n → Except ReplayError (Replayed 
     | none, [] => .ok ⟨s, effs, rs⟩
 
 /-- Start a session, answering its datamodel requests from `t`. -/
-def replayStart (fuel : Nat) (v : Variant) (c : WFChart (Tape lang)) (t : List Entry) :
-    Except ReplayError (Replayed lang c.n) :=
-  finished (startT fuel v c (({ tape := t } : Store) : (Tape lang).Store))
+def replayStart (fuel : Nat) (v : Variant) (c : WFChart (Tape lang)) (sessionid : String)
+    (t : List Entry) : Except ReplayError (Replayed lang c.n) :=
+  finished (startT fuel v c (({ tape := t } : Store) : (Tape lang).Store) sessionid)
 
 /-- One macrostep on external event `e`, answering its datamodel requests from `t`. -/
 def replayStep (fuel : Nat) (v : Variant) (c : WFChart (Tape lang)) (s : Snapshot (Tape lang) c.n)

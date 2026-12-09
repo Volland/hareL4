@@ -25,7 +25,9 @@ def run {α} (m : EM D α) (st : ExState D) : Except DmError α × ExState D := 
 def dm {α} (f : D.Store → Except DmError α × D.Store) : EM D α :=
   ExceptT.mk fun st => let r := f st.store; (r.1, { st with store := r.2 })
 
-def fail {α} (msg : String) : EM D α := throw ⟨msg⟩
+/-- A failure of the core itself (not of the datamodel); its `error.execution` carries the
+platform message `execution error`. -/
+def fail {α} : EM D α := throw { message := "execution error" }
 
 def modifyEx (f : ExState D → ExState D) : EM D Unit := ExceptT.lift (modify f)
 
@@ -40,7 +42,7 @@ def evalLitOrExpr (ctx : Ctx) : LitOrExpr D → EM D String
     let v ← EM.dm (D.evalExpr · ctx e)
     match D.toStr v with
     | some s => pure s
-    | none => EM.fail "expected a string value"
+    | none => EM.fail
 
 def evalOpt (ctx : Ctx) : Option (LitOrExpr D) → EM D (Option String)
   | none => pure none
@@ -53,7 +55,7 @@ def evalParam (ctx : Ctx) (p : Param D) : EM D (String × D.Val) := do
 
 def evalContent (ctx : Ctx) : Content D → EM D D.Val
   | .expr e => EM.dm (D.evalExpr · ctx e)
-  | .text t => pure (D.ofString t)
+  | .text t => EM.dm (D.evalContent · t)
 
 /-- The data of a `<send>`, `<invoke>` or `<donedata>`: its content, or its namelist and params. -/
 def evalPayload (ctx : Ctx) (namelist : List D.Loc) (params : List (Param D))
@@ -66,40 +68,74 @@ def evalPayload (ctx : Ctx) (namelist : List D.Loc) (params : List (Param D))
     let ps ← params.mapM (evalParam ctx)
     return some (D.record (nl ++ ps))
 
-/-- A fresh platform id (`send` ids, `invoke` ids). -/
-def freshId (pfx : String) : EM D String := do
+/-- A fresh send id: `<sessionid>.send.<n>`, numbered from 1 (`send.<n>` without a session id). -/
+def freshSendId : EM D String := do
   let st ← EM.getEx
-  EM.modifyEx fun st => { st with nextId := st.nextId + 1 }
-  return pfx ++ toString st.nextId
+  EM.modifyEx fun st => { st with sendCount := st.sendCount + 1 }
+  let n := toString (st.sendCount + 1)
+  return if st.sessionid.isEmpty then "send." ++ n else st.sessionid ++ ".send." ++ n
 
-/-- Resolve an `id` / `idlocation` pair, generating an id when needed. -/
-def evalIdSpec (ctx : Ctx) (pfx : String) : IdSpec D → EM D String
-  | .lit i => pure i
-  | .none => freshId pfx
+/-- A fresh invoke id for state `s`: `<s>.<n>`, numbered from 1. -/
+def freshInvokeId (s : String) : EM D String := do
+  let st ← EM.getEx
+  EM.modifyEx fun st => { st with invokeCount := st.invokeCount + 1 }
+  return s ++ "." ++ toString (st.invokeCount + 1)
+
+/-- Resolve an `id` / `idlocation` pair, generating an id with `fresh` when needed. The Boolean
+says whether the author named the id or where to store it, which makes it the events' `sendid`. -/
+def evalIdSpec (ctx : Ctx) (fresh : EM D String) : IdSpec D → EM D (String × Bool)
+  | .lit i => pure (i, true)
+  | .none => do return (← fresh, false)
   | .loc l => do
-    let i ← freshId pfx
+    let i ← fresh
     EM.dm (D.assign · ctx l (D.ofString i))
-    return i
+    return (i, true)
 
-/-- `<send>`: an undelayed send to `#_internal` is queued internally; any other send is an
-effect for the system layer. -/
-def evalSend (ctx : Ctx) (s : Send D) : EM D Unit := do
+/-- Whether a `<send>` type names the SCXML event I/O processor (the default). -/
+def scxmlType : Option String → Bool
+  | none => true
+  | some t => t == "http://www.w3.org/TR/scxml/#SCXMLEventProcessor" || t == "scxml"
+
+/-- Everything of a `<send>` after its id. -/
+-- @tg: implements:: [[openspec:step-semantics#SCXML Event I/O Processor]]
+def sendRest (ctx : Ctx) (s : Send D) (sid : String) (exposed : Bool) : EM D Unit := do
   let ev ← (·.getD "") <$> evalOpt ctx s.event
   let target ← evalOpt ctx s.target
   let type ← evalOpt ctx s.type
-  let sid ← evalIdSpec ctx "send." s.id
   let delay ← match s.delay with
     | none => pure 0
     | some x => do
       match parseDelay (← evalLitOrExpr ctx x) with
       | some d => pure d
-      | none => EM.fail "invalid delay"
+      | none => EM.fail
   let data ← evalPayload ctx s.namelist s.params s.content
+  -- The core supports the SCXML event I/O processor only, whose targets are `#_...` or a URI;
+  -- another type or target is an error (W3C SCXML 6.2.4).
+  if !scxmlType type || !(target.all fun t => t.startsWith "#_" || t.contains ':') then
+    EM.fail
   if target == some "#_internal" && delay == 0 then
-    EM.modifyEx (·.enqueue { name := ev, type := .internal, sendid := some sid, data := data })
+    let shown := if exposed then some sid else none
+    EM.modifyEx (·.enqueue { name := ev, type := .internal, sendid := shown, data := data })
   else
-    EM.modifyEx fun st => { (st.emit (.send ev target type sid delay data)) with
+    EM.modifyEx fun st => { (st.emit (.send ev target type sid delay data exposed)) with
       sendIds := st.sendIds ++ [sid] }
+
+/-- `<send>`: an undelayed send to `#_internal` is queued internally; any other send is an
+effect for the system layer. The id is generated (and stored at `idlocation`) first, so the
+`error.execution` of any later failure carries it (W3C SCXML 5.10.1). The events' `sendid` is
+the id only when the author named it or where to store it. -/
+-- @tg: implements:: [[openspec:step-semantics#Generated Identifiers]]
+def evalSend (ctx : Ctx) (s : Send D) : EM D Unit := do
+  let (sid, exposed) ← match s.id with
+    | .lit i => pure (i, true)
+    | .none => do
+      let i ← freshSendId
+      pure (i, false)
+    | .loc l => do
+      let i ← freshSendId
+      tryCatch (EM.dm (D.assign · ctx l (D.ofString i))) fun e => throw { e with sendid := some i }
+      pure (i, true)
+  tryCatch (sendRest ctx s sid exposed) fun e => throw { e with sendid := some sid }
 
 /-- The actions that are not control flow. -/
 def Action.isControl : Action D → Bool
@@ -131,7 +167,7 @@ def evalAtomic (ctx : Ctx) : Action D → EM D Unit
 def runEM (m : EM D Unit) (st : ExState D) : ExState D × Bool :=
   match EM.run m st with
   | (.ok (), st') => (st', true)
-  | (.error _, st') => (st'.raiseError, false)
+  | (.error e, st') => (st'.raiseError e, false)
 
 /-- The items of a `<foreach>` array. -/
 def foreachItems (ctx : Ctx) (arr : D.Expr) : EM D (List D.Val) := do
@@ -164,7 +200,7 @@ def execAct (ctx : Ctx) : Action D → ExState D → ExState D × Bool
   | .cond cl, st => execClauses ctx cl st
   | .foreach arr item index body, st =>
     match EM.run (foreachItems ctx arr) st with
-    | (.error _, st') => (st'.raiseError, false)
+    | (.error e, st') => (st'.raiseError e, false)
     | (.ok vs, st') =>
       let r := foreachFold (execActs ctx body) item index vs (st', true, 0)
       (r.1, r.2.1)
@@ -188,7 +224,7 @@ def execClauses (ctx : Ctx) : List (Clause D) → ExState D → ExState D × Boo
   | .mk none body :: _, st => execActs ctx body st
   | .mk (some g) body :: cs, st =>
     match D.evalCond st.store ctx g with
-    | (.error _, s') => ({ st with store := s' }.raiseError, false)
+    | (.error e, s') => ({ st with store := s' }.raiseError e, false)
     | (.ok true, s') => execActs ctx body { st with store := s' }
     | (.ok false, s') => execClauses ctx cs { st with store := s' }
 end
@@ -208,7 +244,7 @@ inductive ExecA (ctx : Ctx) : Action D → ExState D → ExState D × Bool → P
   | cond {cl st r} : ExecC ctx cl st r → ExecA ctx (.cond cl) st r
   | foreachError {arr item index body st e st'} :
       EM.run (foreachItems ctx arr) st = (.error e, st') →
-      ExecA ctx (.foreach arr item index body) st (st'.raiseError, false)
+      ExecA ctx (.foreach arr item index body) st (st'.raiseError e, false)
   | foreachOk {arr item index body st vs st' r} :
       EM.run (foreachItems ctx arr) st = (.ok vs, st') → ExecF ctx item index body vs 0 st' r →
       ExecA ctx (.foreach arr item index body) st r
@@ -222,7 +258,7 @@ inductive ExecC (ctx : Ctx) : List (Clause D) → ExState D → ExState D × Boo
   | nil {st} : ExecC ctx [] st (st, true)
   | otherwise {body cs st r} : ExecL ctx body st r → ExecC ctx (.mk none body :: cs) st r
   | condError {g body cs st e s'} : D.evalCond st.store ctx g = (.error e, s') →
-      ExecC ctx (.mk (some g) body :: cs) st ({ st with store := s' }.raiseError, false)
+      ExecC ctx (.mk (some g) body :: cs) st ({ st with store := s' }.raiseError e, false)
   | condTrue {g body cs st s' r} : D.evalCond st.store ctx g = (.ok true, s') →
       ExecL ctx body { st with store := s' } r → ExecC ctx (.mk (some g) body :: cs) st r
   | condFalse {g body cs st s' r} : D.evalCond st.store ctx g = (.ok false, s') →

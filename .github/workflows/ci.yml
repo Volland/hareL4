@@ -23,6 +23,10 @@ jobs:
         run: lake build
       - name: Tests
         run: scripts/run_tests.sh
+      - name: Differential (IRP corpus recorded by vertep, against the baseline)
+        run: |
+          lake build harel-oracle
+          python3 scripts/differential.py Tests/oracle/irp --baseline Tests/oracle/irp/baseline.tsv
       - name: Theorems and axioms
         run: python3 scripts/check_theorems.py
       - name: Check self-test

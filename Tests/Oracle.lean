@@ -45,9 +45,11 @@ def detects : IO Unit := do
     (.assignExpr "x" "1 + 1", .unit)] with
   | .ok [⟨.expr "1 + 1", .value (.sym "1 + 1")⟩, ⟨.assign "x" (.sym "1 + 1"), .unit⟩] => true
   | _ => false
-#guard match translate [(.declare "d", .unit), (.assignExpr "d" "boom", .error "bad")] with
-  | .ok [⟨.expr "boom", .error "bad"⟩, ⟨.declare "d" none, .unit⟩] => true
+#guard match translate [(.declare "d", .unit), (.evalValue "1", .value (.num 1 0)),
+    (.assignValue "d" (.num 1 0), .unit), (.assignValue "i" (.str "vt0.send.1"), .unit)] with
+  | .ok [⟨.declare "d" none, .unit⟩, ⟨.expr "1", .value (.num 1 0)⟩, ⟨.declare "d" (some (.num 1 0)), .unit⟩,
+      ⟨.assign "i" (.str "vt0.send.1"), .unit⟩] => true
   | _ => false
-#guard (translate [(.execScript "x = 1", .unit)]).toOption.isNone
+#guard (translate [(.isLocation "x", .bool true)]).toOption.isNone
 
 end OracleTests

@@ -66,18 +66,28 @@ def optValueJson : Option TVal → Json
   | some v => valueJson v
   | none => .null
 
-def effectJson : Effect TVal → Json
+/-- The SCXML Event I/O Processor's type URI. -/
+def scxmlProcessor : String := "http://www.w3.org/TR/scxml/#SCXMLEventProcessor"
+
+/-- An effect in vertep's form; a sent event is built as the SCXML I/O processor delivers it,
+from session `sid`. -/
+def effectJson (sid : String) (stateOf : String → Json) : Effect TVal → Json
   | .log label value => Json.mkObj [("Log", Json.mkObj [("label", optJson label), ("value", optValueJson value)])]
-  | .send ev target type sid delay data =>
-    Json.mkObj [("Send", Json.mkObj [("sendid", sid),
-      ("event", eventJson { name := ev, type := .external, sendid := some sid, data := data }),
+  | .send ev target type sendid delay data exposed =>
+    let shown := if exposed then some sendid else none
+    let origin := some ("#_scxml_" ++ sid)
+    let event := eventJson
+      { name := ev, type := .external, sendid := shown, origin, origintype := some scxmlProcessor, data }
+    Json.mkObj [("Send", Json.mkObj [("sendid", sendid),
+      ("event", event.setObjVal! "originverified" false),
       ("target", optJson target),
-      ("type_", type.getD "http://www.w3.org/TR/scxml/#SCXMLEventProcessor"),
+      ("type_", type.getD scxmlProcessor),
       ("delay_ms", delay)])]
   | .cancel sid => Json.mkObj [("Cancel", Json.mkObj [("sendid", sid)])]
   | .invoke id type src data auto =>
-    Json.mkObj [("Invoke", Json.mkObj [("invokeid", id), ("type_", optJson type), ("src", optJson src),
-      ("params", optValueJson data), ("autoforward", auto)])]
+    Json.mkObj [("Invoke", Json.mkObj [("invokeid", id), ("state", stateOf id), ("type_", optJson type),
+      ("src", optJson src), ("content", .null), ("params", valueJson (data.getD .undefined)),
+      ("autoforward", auto)])]
   | .uninvoke id => Json.mkObj [("CancelInvoke", Json.mkObj [("invokeid", id)])]
   | .forward id ev => Json.mkObj [("Forward", Json.mkObj [("invokeid", id), ("event", eventJson ev)])]
 
@@ -94,7 +104,11 @@ def doneData {n : Nat} (s : Snapshot (Tape lang) n) : Json :=
 /-- The trace of a replayed macrostep; `was` is whether the session had terminated before. -/
 def traceJson (index : Nat) (input : Json) (was : Bool) (r : Replayed lang c.n) : Json :=
   let terminated := isDone r.snap && !was
-  let effects := r.effects.map effectJson ++
+  let stateOf (id : String) : Json :=
+    match r.snap.invocations.find? (·.invokeid == id) with
+    | some inv => (c.state inv.state).id
+    | none => .null
+  let effects := r.effects.map (effectJson r.snap.sessionid stateOf) ++
     (if terminated then [Json.mkObj [("SessionDone", Json.mkObj [("data", doneData r.snap), ("cancelled", false)])]]
      else [])
   Json.mkObj [("index", index), ("input", input),
@@ -124,7 +138,7 @@ where
       | .ok t =>
         match r.input with
         | .start sid =>
-          match replayStart fuel v L.chart t with
+          match replayStart fuel v L.chart sid t with
           | .error e => fail (replayErrorMsg e)
           | .ok out =>
             traceJson L.chart i (Json.mkObj [("Start", Json.mkObj [("sessionid", sid)])]) false out ::

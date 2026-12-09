@@ -34,6 +34,11 @@ def optStr (j : Json) (k : String) : Except String (Option String) :=
   | .null => .ok none
   | v => some <$> v.getStr?
 
+/-- A decimal without trailing zeros, so that numbers compare by value (`0.0` is `0`). -/
+def numOf (m : Int) : Nat → TVal
+  | 0 => .num m 0
+  | e + 1 => if m % 10 == 0 then numOf (m / 10) e else .num m (e + 1)
+
 /-- A vertep `Value` as a Tape value. -/
 def valueOf : Nat → Json → Except String TVal
   | 0, _ => .error "value nested too deeply"
@@ -43,7 +48,7 @@ def valueOf : Nat → Json → Except String TVal
     | "Undefined" => return .undefined
     | "Null" => return .null
     | "Bool" => return .bool (← p.getBool?)
-    | "Number" => let n ← p.getNum?; return .num n.mantissa n.exponent
+    | "Number" => let n ← p.getNum?; return numOf n.mantissa n.exponent
     | "String" => return .str (← p.getStr?)
     | "Array" => return .arr (← (← p.getArr?).toList.mapM (valueOf f))
     | "Object" =>
@@ -166,10 +171,12 @@ def ansOf (f : Nat) (j : Json) : Except String Ans := do
 - `EvalCond` of exactly `In('id')` is dropped: the core answers `In` from the configuration;
 - `AssignExpr l e` is an expression read whose value is `sym e`, then an assignment of `sym e`
   (an error answer belongs to the assignment);
-- `Declare id` followed by `AssignExpr id e` is `<data id expr>`: the expression, then the
-  declaration of its value (on error, of no value);
+- `Declare id` declares `id` unbound; `EvalValue e` answered `x` followed by `AssignValue l x`
+  (the value just computed) sets an initial value: the expression, then the declaration of `l`
+  with it (`<data>` items are all declared before any initial value is set);
 - `ForeachItems a` is an expression read whose value is the array of items;
-- `EvalContent`, `IsLocation`, `ExecScript` and `Restore` have no Tape counterpart. -/
+- `ExecScript s` is the evaluation of `s` as an expression, as hareL4 runs `<script>`;
+- `IsLocation` and `Restore` have no Tape counterpart. -/
 def translate : List (VReq × Ans) → Except String (List Entry)
   | [] => .ok []
   | (.initSession, _) :: rest => translate rest
@@ -177,21 +184,22 @@ def translate : List (VReq × Ans) → Except String (List Entry)
   | (.setEvent e, a) :: rest => (⟨.event e, a⟩ :: ·) <$> translate rest
   | (.evalCond e, a) :: rest =>
     if (inStateId e).isSome then translate rest else (⟨.cond e, a⟩ :: ·) <$> translate rest
+  | (.evalValue e, .value x) :: (.assignValue l v, c) :: rest =>
+    if v == x then ([⟨.expr e, .value x⟩, ⟨.declare l (some v), c⟩] ++ ·) <$> translate rest
+    else ([⟨.expr e, .value x⟩, ⟨.assign l v, c⟩] ++ ·) <$> translate rest
+  | (.evalContent t, .value x) :: (.assignValue l v, c) :: rest =>
+    if v == x then ([⟨.content t, .value x⟩, ⟨.declare l (some v), c⟩] ++ ·) <$> translate rest
+    else ([⟨.content t, .value x⟩, ⟨.assign l v, c⟩] ++ ·) <$> translate rest
   | (.evalValue e, a) :: rest => (⟨.expr e, a⟩ :: ·) <$> translate rest
-  | (.declare id, a) :: (.assignExpr l e, b) :: rest =>
-    if l == id then
-      match b with
-      | .error m => ([⟨.expr e, .error m⟩, ⟨.declare id none, a⟩] ++ ·) <$> translate rest
-      | _ => ([⟨.expr e, .value (.sym e)⟩, ⟨.declare id (some (.sym e)), a⟩] ++ ·) <$>
-          translate rest
-    else ([⟨.declare id none, a⟩, ⟨.expr e, .value (.sym e)⟩, ⟨.assign l (.sym e), b⟩] ++ ·) <$>
-      translate rest
   | (.declare id, a) :: rest => (⟨.declare id none, a⟩ :: ·) <$> translate rest
   | (.assignExpr l e, a) :: rest =>
     ([⟨.expr e, .value (.sym e)⟩, ⟨.assign l (.sym e), a⟩] ++ ·) <$> translate rest
   | (.assignValue l v, a) :: rest => (⟨.assign l v, a⟩ :: ·) <$> translate rest
   | (.bindVar n v, a) :: rest => (⟨.bindLoc n v, a⟩ :: ·) <$> translate rest
   | (.foreachItems arr, a) :: rest => (⟨.expr arr, a⟩ :: ·) <$> translate rest
+  | (.evalContent t, a) :: rest => (⟨.content t, a⟩ :: ·) <$> translate rest
+  | (.execScript t, .unit) :: rest => (⟨.expr t, .value .undefined⟩ :: ·) <$> translate rest
+  | (.execScript t, a) :: rest => (⟨.expr t, a⟩ :: ·) <$> translate rest
   | (r, _) :: _ => .error s!"no Tape counterpart for {repr r}"
 
 /-- A record's input. -/

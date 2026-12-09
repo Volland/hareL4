@@ -638,3 +638,64 @@ Record transitions in the `Snapshot`. Every snapshot would carry a growing log, 
 </option>
 
 `startT` takes the initial datamodel store, so a Tape session can start with its tape. `start` is the case `D.init`.
+
+## Generated ids follow vertep's scheme
+
+A `<send>` without `id` gets `<sessionid>.send.<n>` and an `<invoke>` without `id` gets `<state>.<n>`, from separate counters. The id is made before the rest of the element is evaluated.
+
+- motivated_by:: [[decisions#Conformance by native IRP and vertep differential]] {weight: primary, since: "2026-12-09"}
+- motivated_by:: [[constraints#W3C SCXML Recommendation]] {weight: secondary}
+- part_of:: [[capabilities#Step semantics]]
+
+<option id="one-counter" outcome="rejected">
+
+One monotonic counter shared by sends and invokes, as delivered in M0. W3C leaves the form of generated ids open, but ids are visible to the chart through `idlocation` and `_event.sendid`. Traces then differ from vertep's on every chart that stores or reads one.
+
+</option>
+
+Because the id comes first, an `error.execution` raised later in the same `<send>` carries it as `sendid` (W3C 5.10.1). The events' `sendid` is the id only when the author gave `id` or `idlocation`. The `exposed` flag on `Effect.send` tells the system layer.
+
+## Data declared before initial values
+
+Every `<data>` item is declared unbound first. Initial values are then evaluated in document order: all of them under early binding, only the root's under late binding.
+
+- motivated_by:: [[constraints#W3C SCXML Recommendation]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Datamodel]]
+
+<option id="declare-with-value" outcome="rejected">
+
+Declare each item with its value, one item at a time, as delivered in M0. An initial expression could not then name an item declared later in the document, and the requests no longer match vertep's, which declares every item first.
+
+</option>
+
+`<data>` text and `<content>` text go through the datamodel's `evalContent`, so each datamodel decides how text becomes a value.
+
+## Core supports only the SCXML I/O processor
+
+A `<send>` whose type is not the SCXML event I/O processor, or whose target is neither `#_…` nor a URI, raises `error.execution` and emits no effect.
+
+- motivated_by:: [[constraints#W3C SCXML Recommendation]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Step semantics]]
+
+<option id="pass-through" outcome="rejected">
+
+Emit every send as an effect and let the system layer reject unknown types. The error would then reach the chart a macrostep late, after other events, where W3C 6.2.4 requires it immediately.
+
+</option>
+
+The checks run after the payload is evaluated, which is the order vertep's Rust core uses.
+
+## Whole-suite differential with a baseline
+
+`Tests/oracle/irp/` holds vertep's recorded IRP suite (405 documents). CI replays it, and every document that does not agree is listed in `baseline.tsv` with a category and reason.
+
+- motivated_by:: [[decisions#Conformance by native IRP and vertep differential]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Conformance]]
+
+<option id="erratum-each" outcome="rejected">
+
+Record each remaining difference as an erratum. Most of them are features of the native system (inline child documents, host-loaded `src`, `error.communication`) that M3 delivers, so they are not semantic disagreements.
+
+</option>
+
+The check fails when a document outside the baseline does not agree, or when a listed document's outcome changes. A fix must therefore also remove its baseline line. The differential found eleven hareL4 defects, all fixed in change `m2-irp-differential`. `docs/harel-oracle.md` lists the categories.

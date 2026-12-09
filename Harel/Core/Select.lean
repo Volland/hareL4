@@ -161,7 +161,7 @@ def firstEnabled {n : Nat} (ctx : Ctx) (ev : Option String) :
       | none => (some tid, st)
       | some g =>
         match D.evalCond st.store ctx g with
-        | (.error _, s') => firstEnabled ctx ev rest { st with store := s' }.raiseError
+        | (.error e, s') => firstEnabled ctx ev rest ({ st with store := s' }.raiseError e)
         | (.ok true, s') => (some tid, { st with store := s' })
         | (.ok false, s') => firstEnabled ctx ev rest { st with store := s' }
     else firstEnabled ctx ev rest st
@@ -200,7 +200,7 @@ inductive FirstEnabled {n : Nat} (ctx : Ctx) (ev : Option String) :
       FirstEnabled ctx ev ((tid, t) :: rest) st (some tid, st)
   | condError {tid t rest st g e s' r} : t.matches ev = true → t.cond = some g →
       D.evalCond st.store ctx g = (.error e, s') →
-      FirstEnabled ctx ev rest { st with store := s' }.raiseError r →
+      FirstEnabled ctx ev rest ({ st with store := s' }.raiseError e) r →
       FirstEnabled ctx ev ((tid, t) :: rest) st r
   | condTrue {tid t rest st g s'} : t.matches ev = true → t.cond = some g →
       D.evalCond st.store ctx g = (.ok true, s') →

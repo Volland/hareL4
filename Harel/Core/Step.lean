@@ -67,7 +67,7 @@ def doneInstrs (v : Variant) (cfg : SSet c.n) (s : Fin c.n) : List (Instr D c.n)
     if p == c.root then []
     else
       let raiseFor (a : Fin c.n) : Instr D c.n :=
-        .raise { name := "done.state." ++ (c.state a).id, type := .internal }
+        .raise { name := "done.state." ++ (c.state a).id, type := .platform }
       let parallels :=
         if v.nestedParallelDone then
           match c.parent p with
@@ -134,9 +134,17 @@ def Plan.post {n : Nat} (p : Plan D n) (s : Snapshot D n) (m : Mach D n) : Mach 
       toInvoke := (s.toInvoke.diff p.exited).union p.entered,
       status := if p.halts then .halted else m.snap.status }, m.effs⟩
 
+/-- Whether `e` is `done.invoke.id` from invocation `i`: the invoked session has ended (W3C SCXML
+6.4), so leaving its state later does not cancel it. -/
+-- @tg: implements:: [[openspec:step-semantics#Finished Invocations]]
+def finishes {n : Nat} (e : Event D.Val) (i : Invocation n) : Bool :=
+  e.invokeid == some i.invokeid && e.name == "done.invoke." ++ i.invokeid
+
 /-- Bind `_event`. -/
 def Mach.bind {n : Nat} (m : Mach D n) (e : Event D.Val) : Mach D n :=
-  ⟨{ m.snap with store := D.bindEvent m.snap.store e }, m.effs⟩
+  ⟨{ m.snap with
+    store := D.bindEvent m.snap.store e
+    invocations := m.snap.invocations.filter fun i => !(finishes e i) }, m.effs⟩
 
 /-- Pop the next internal event. -/
 def Mach.pop {n : Nat} (m : Mach D n) : Mach D n :=
@@ -174,22 +182,24 @@ def haltInstrs (c : WFChart D) (s : Snapshot D c.n) : List (Instr D c.n) :=
 def finish (c : WFChart D) (m : Mach D c.n) (cfg : SSet c.n) : Mach D c.n :=
   match EM.run (evalDone (ctxOf c cfg) (finalDone c cfg)) m.ex with
   | (.ok v, st) => let m' := m.withEx st; ⟨{ m'.snap with status := .done v }, m'.effs⟩
-  | (.error _, st) => let m' := m.withEx st.raiseError; ⟨{ m'.snap with status := .done none }, m'.effs⟩
+  | (.error e, st) => let m' := m.withEx (st.raiseError e); ⟨{ m'.snap with status := .done none }, m'.effs⟩
 
 /-- The snapshot of a session before it starts. -/
 def Snapshot.initial (c : WFChart D) : Snapshot D c.n :=
   ⟨(SSet.empty c.n).insert c.root, Vector.replicate c.n (SSet.empty c.n),
-    (SSet.empty c.n).insert c.root, D.init, [], [], [], 0, .running, SSet.empty c.n⟩
+    (SSet.empty c.n).insert c.root, D.init, [], [], [], 0, 0, "", .running, SSet.empty c.n⟩
 
-/-- The startup instructions before the initial transition: `<data>` initialisation (all of it
-under early binding; the root's under late binding, the rest declared unbound) and the global
-`<script>`. -/
+/-- The startup instructions before the initial transition: every `<data>` item is declared
+unbound, then the initial values are evaluated and set in document order (all of them under early
+binding, the root's under late binding), then the global `<script>`. -/
 def startInstrs (c : WFChart D) : List (Instr D c.n) :=
   let cfg := (SSet.empty c.n).insert c.root
   ((List.finRange c.n).flatMap fun s =>
-    (c.state s).data.map fun d =>
-      if c.1.binding == .early || s == c.root then .declare cfg d
-      else .declare cfg { d with expr := none, content := none }) ++
+    (c.state s).data.map fun d => .declare cfg { d with expr := none, content := none }) ++
+  ((List.finRange c.n).flatMap fun s =>
+    ((c.state s).data.filter fun d =>
+      (c.1.binding == .early || s == c.root) && (d.expr.isSome || d.content.isSome)).map fun d =>
+        .declare cfg d) ++
   (match c.1.script with | some e => [.block cfg [.script e]] | none => [])
 
 /-- The initial transition's targets: the root's `initial`, or its first child. -/
