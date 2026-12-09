@@ -161,9 +161,9 @@ def firstEnabled {n : Nat} (ctx : Ctx) (ev : Option String) :
       | none => (some tid, st)
       | some g =>
         match D.evalCond st.store ctx g with
-        | .error _ => firstEnabled ctx ev rest st.raiseError
-        | .ok (true, s') => (some tid, { st with store := s' })
-        | .ok (false, s') => firstEnabled ctx ev rest { st with store := s' }
+        | (.error _, s') => firstEnabled ctx ev rest { st with store := s' }.raiseError
+        | (.ok true, s') => (some tid, { st with store := s' })
+        | (.ok false, s') => firstEnabled ctx ev rest { st with store := s' }
     else firstEnabled ctx ev rest st
 
 /-- Add to an ordered set. -/
@@ -198,14 +198,15 @@ inductive FirstEnabled {n : Nat} (ctx : Ctx) (ev : Option String) :
       FirstEnabled ctx ev ((tid, t) :: rest) st r
   | noCond {tid t rest st} : t.matches ev = true → t.cond = none →
       FirstEnabled ctx ev ((tid, t) :: rest) st (some tid, st)
-  | condError {tid t rest st g e r} : t.matches ev = true → t.cond = some g →
-      D.evalCond st.store ctx g = .error e → FirstEnabled ctx ev rest st.raiseError r →
+  | condError {tid t rest st g e s' r} : t.matches ev = true → t.cond = some g →
+      D.evalCond st.store ctx g = (.error e, s') →
+      FirstEnabled ctx ev rest { st with store := s' }.raiseError r →
       FirstEnabled ctx ev ((tid, t) :: rest) st r
   | condTrue {tid t rest st g s'} : t.matches ev = true → t.cond = some g →
-      D.evalCond st.store ctx g = .ok (true, s') →
+      D.evalCond st.store ctx g = (.ok true, s') →
       FirstEnabled ctx ev ((tid, t) :: rest) st (some tid, { st with store := s' })
   | condFalse {tid t rest st g s' r} : t.matches ev = true → t.cond = some g →
-      D.evalCond st.store ctx g = .ok (false, s') →
+      D.evalCond st.store ctx g = (.ok false, s') →
       FirstEnabled ctx ev rest { st with store := s' } r →
       FirstEnabled ctx ev ((tid, t) :: rest) st r
 
@@ -246,12 +247,12 @@ theorem firstEnabled_iff {n : Nat} (ctx : Ctx) (ev : Option String) :
         | none => simp only [firstEnabled, hm, hc, ↓reduceIte] at h; subst h; exact .noCond hm hc
         | some g =>
           match he : D.evalCond st.store ctx g with
-          | .error e =>
+          | (.error e, s') =>
             simp only [firstEnabled, hm, hc, he, ↓reduceIte] at h
             exact .condError hm hc he ((firstEnabled_iff ctx ev rest _ r).mpr h)
-          | .ok (true, s') =>
+          | (.ok true, s') =>
             simp only [firstEnabled, hm, hc, he, ↓reduceIte] at h; subst h; exact .condTrue hm hc he
-          | .ok (false, s') =>
+          | (.ok false, s') =>
             simp only [firstEnabled, hm, hc, he, ↓reduceIte] at h
             exact .condFalse hm hc he ((firstEnabled_iff ctx ev rest _ r).mpr h)
       · have hm' : t.matches ev = false := by simpa using hm

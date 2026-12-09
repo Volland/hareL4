@@ -1,6 +1,9 @@
+import Harel.Tape.Basic
+import Harel.Tape.Replay
+
 /-!
 # Harel.Tape
 
-Root module of the `Harel.Tape` library. Its contents arrive with the milestone that delivers it
-(see `tg.md/roadmap.md`).
+The Tape datamodel, whose answers come from a recorded tape, and replay of recorded runs with
+tape faults kept apart from SCXML runtime errors.
 -/

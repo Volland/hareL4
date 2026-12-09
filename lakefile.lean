@@ -57,3 +57,8 @@ def harelOptions : Array LeanOption :=
 @[default_target] lean_lib «Harel.Conformance» where
   roots := #[`Harel.Conformance]
   leanOptions := harelOptions
+
+/-- The differential oracle: replays vertep's recorded runs through the Tape datamodel. -/
+-- @tg: implements:: [[openspec:conformance#Differential Oracle]]
+lean_exe «harel-oracle» where
+  root := `HarelOracle

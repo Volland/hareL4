@@ -18,6 +18,7 @@ import Harel.Core.Enabled
 import Harel.Core.Declared
 import Harel.Core.Errata
 import Harel.Core.Legal
+import Harel.Core.Trace
 
 /-!
 # Harel.Core

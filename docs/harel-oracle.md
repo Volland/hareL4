@@ -1,0 +1,135 @@
+# harel-oracle: the differential trace format
+
+`harel-oracle` replays runs that vertep's Rust core recorded, using hareL4's interpreter and the
+Tape datamodel, and compares the resulting traces with the recorded ones. This page describes what
+a recording must contain, how hareL4 reads it and what it writes back.
+
+```
+lake exe harel-oracle --chart CHART.scxml --records RECORDS.jsonl [--out TRACES.jsonl]
+                      [--compare] [--variant appendixD|prose] [--budget N]
+```
+
+- `--chart`: the SCXML document that was run. hareL4 imports it into the Tape datamodel named by
+  its `datamodel` attribute (`null` if the attribute is missing). Expressions and locations are
+  kept as their source text.
+- `--records`: one JSON record per root-session macrostep, in order. This is vertep's
+  `OracleRecord` (`crates/vertep-core/src/tape.rs`).
+- `--out`: where to write the traces, one JSON line per record. Without it they go to standard
+  output.
+- `--compare`: report the first record whose trace differs from the recorded `trace`.
+- `--variant`: the semantics to replay under. The default is `appendixD`, which is what vertep
+  runs.
+- `--budget`: the microstep budget. The default is 10000.
+
+Exit codes:
+- `0`: every record replayed, and with `--compare`, every trace agreed.
+- `1`: a record failed to replay, or a trace differed.
+- `3`: bad input.
+
+## Records
+
+Each line is `{"input": …, "tape": […], "trace": …}`. Enums use serde's external tagging: a
+variant with no data is a string (`"Unit"`), and any other variant is an object with one key
+(`{"Bool": true}`).
+
+### `input`
+
+`input` is one of the following:
+- `{"Start": {"info": {"sessionid": …}, …}}` starts the session.
+- `{"Step": {"kind": {"Event": EVENT}, …}}` delivers an external event.
+- `{"Step": {"kind": "Cancel"}}` cancels the session. This cannot be replayed, so the record
+  fails.
+
+`EVENT` is `{"name", "type_": "Platform"|"Internal"|"External", "sendid", "origin",
+"origintype", "invokeid", "data"}`. The `data` field holds a `VALUE`, and `"Undefined"` means
+the event carries no data.
+
+`VALUE` is one of:
+- `"Undefined"`
+- `"Null"`
+- `{"Bool": b}`
+- `{"Number": n}`
+- `{"String": s}`
+- `{"Array": [VALUE…]}`
+- `{"Object": [[key, VALUE]…]}`
+
+### `tape`
+
+`tape` lists `{"request": REQUEST, "answer": ANSWER}` entries in the order the Rust core asked
+the datamodel. `ANSWER` is one of:
+- `"Unit"`
+- `{"Bool": b}`
+- `{"Value": VALUE}`
+- `{"Values": [VALUE…]}`
+- `{"Error": {"message": m}}`
+
+hareL4 asks its datamodel slightly different questions, so it translates the requests first:
+
+| vertep request | Tape requests |
+|---|---|
+| `InitSession`, `SetEnvironment` | none: these belong to the session host |
+| `SetEvent EVENT` | bind the event |
+| `EvalCond {expr}` where `expr` is exactly `In('id')` | none: the core answers `In` from the configuration |
+| `EvalCond {expr}` (any other expression) | a condition |
+| `EvalValue {expr}` | an expression |
+| `AssignExpr {location, expr}` | the expression, whose value stands for `expr`, then the assignment; an error answer goes to the assignment |
+| `Declare {id}` then `AssignExpr {id, expr}` | `<data id expr>`: the expression, then the declaration of its value; on error, the expression fails and the item is declared with no value |
+| `Declare {id}` | a declaration with no value |
+| `AssignValue {location, value}` | an assignment |
+| `BindVar {name, value}` | a `<foreach>` binding |
+| `ForeachItems {array}` | the array expression, answered by its items |
+| `EvalContent`, `IsLocation`, `ExecScript`, `Restore` | no counterpart: the record fails |
+
+A replayed step must make exactly the translated requests, in order, and read every entry. Each
+of these makes the record fail, and the error names the entry's position and both requests:
+- a request that differs from the next entry;
+- a request made after the tape runs out;
+- an answer of the wrong shape;
+- an entry left unread.
+
+A tape failure is never turned into SCXML's `error.execution`. An `Error` answer, by contrast,
+is an ordinary SCXML runtime error.
+
+## Traces
+
+For each record hareL4 writes:
+
+```json
+{"index": 0, "input": {"Start": {"sessionid": "vt0"}},
+ "microsteps": [{"event": "foo", "transitions": [{"source": "s0", "index": 0}]}],
+ "configuration": ["s1"], "effects": [...], "terminated": false}
+```
+
+- **`input`** is the record's input, as recorded.
+- **`microsteps`** lists every microstep that took transitions, and every event consumed that
+  enabled none (with `transitions: []`). An eventless selection that enables nothing is not
+  listed.
+  - A transition is named by the `id` of its source state and its position among that state's
+    `<transition>` children.
+  - The initial transition and default entries are not transitions, so they never appear.
+- **`configuration`** is the active state ids in document order, without the `<scxml>` root. It
+  is empty once the session has terminated.
+- **`effects`** are the step's effects, in order:
+  - `Log {label, value}`
+  - `Send {sendid, event, target, type_, delay_ms}`
+  - `Cancel {sendid}`
+  - `Invoke {invokeid, type_, src, params, autoforward}`
+  - `CancelInvoke {invokeid}`
+  - `Forward {invokeid, event}`
+
+  When the session terminates, `SessionDone {data, cancelled: false}` is added.
+- **`terminated`** says whether the session terminated in this macrostep.
+
+A record that fails is written as `{"error": message}`. The next record continues from the last
+session that replayed.
+
+Traces are compared as JSON: numbers by value, object keys in any order, and arrays in order.
+
+## What is checked today
+
+vertep's recorded corpus (`Tests/oracle/`: IRP tests 144 with ECMAScript and 436 with the null
+datamodel) replays and agrees under `appendixD`. `Tests/Oracle.lean` checks this.
+
+Some effect encodings have not been compared against any recording yet: the `Send` event fields,
+and `Invoke`, which leaves out vertep's `state` and `content`. A record that exercises them may
+show a difference that needs resolving.

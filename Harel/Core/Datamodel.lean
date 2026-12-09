@@ -2,7 +2,8 @@
 # The datamodel interface
 
 Charts are generic over a `Datamodel`: the types of expressions, locations, values and stores,
-and pure, total, `Store`-threading operations that return `Except DmError`. The core turns a
+and pure, total, `Store`-threading operations that return an `Except DmError` result with the next
+store, which a failing operation also returns. The core turns a
 `DmError` into an `error.execution` event, and answers `In(stateId)` itself through `Ctx`.
 -/
 
@@ -51,17 +52,17 @@ structure Datamodel where
   /-- The store before any `<data>` is declared. -/
   init : Store
   /-- Evaluate a condition (`cond`). -/
-  evalCond : Store → Ctx → Expr → Except DmError (Bool × Store)
+  evalCond : Store → Ctx → Expr → Except DmError Bool × Store
   /-- Evaluate an expression. -/
-  evalExpr : Store → Ctx → Expr → Except DmError (Val × Store)
+  evalExpr : Store → Ctx → Expr → Except DmError Val × Store
   /-- Read a location. -/
-  read : Store → Ctx → Loc → Except DmError (Val × Store)
+  read : Store → Ctx → Loc → Except DmError Val × Store
   /-- Assign a value to a location; an undeclared location is an error. -/
-  assign : Store → Ctx → Loc → Val → Except DmError (Unit × Store)
+  assign : Store → Ctx → Loc → Val → Except DmError Unit × Store
   /-- Bind a `<foreach>` item or index location, declaring it if it does not exist. -/
-  bindLoc : Store → Loc → Val → Except DmError (Unit × Store)
+  bindLoc : Store → Loc → Val → Except DmError Unit × Store
   /-- Declare a `<data>` item with an optional initial value. -/
-  declare : Store → String → Option Val → Except DmError (Unit × Store)
+  declare : Store → String → Option Val → Except DmError Unit × Store
   /-- Bind `_event`. -/
   bindEvent : Store → Event Val → Store
   /-- The items a `<foreach array>` value iterates over. -/
@@ -80,8 +81,7 @@ structure Datamodel where
 /-- Conditions never change the store: the law of datamodels with pure guards (Null, Native),
 which `enabledEvents` relies on. -/
 def Datamodel.ReadOnlyCond (D : Datamodel) : Prop :=
-  ∀ (s : D.Store) (ctx : Ctx) (e : D.Expr) (b : Bool) (s' : D.Store),
-    D.evalCond s ctx e = .ok (b, s') → s' = s
+  ∀ (s : D.Store) (ctx : Ctx) (e : D.Expr), (D.evalCond s ctx e).2 = s
 
 /-- The text codec of a datamodel: how its expressions and locations are written in SCXML. -/
 class DmCodec (D : Datamodel) where

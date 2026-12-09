@@ -22,10 +22,8 @@ namespace EM
 def run {α} (m : EM D α) (st : ExState D) : Except DmError α × ExState D := ExceptT.run m st
 
 /-- Lift a `Store`-threading datamodel operation. -/
-def dm {α} (f : D.Store → Except DmError (α × D.Store)) : EM D α :=
-  ExceptT.mk fun st => match f st.store with
-    | .ok (a, s') => (.ok a, { st with store := s' })
-    | .error e => (.error e, st)
+def dm {α} (f : D.Store → Except DmError α × D.Store) : EM D α :=
+  ExceptT.mk fun st => let r := f st.store; (r.1, { st with store := r.2 })
 
 def fail {α} (msg : String) : EM D α := throw ⟨msg⟩
 
@@ -190,9 +188,9 @@ def execClauses (ctx : Ctx) : List (Clause D) → ExState D → ExState D × Boo
   | .mk none body :: _, st => execActs ctx body st
   | .mk (some g) body :: cs, st =>
     match D.evalCond st.store ctx g with
-    | .error _ => (st.raiseError, false)
-    | .ok (true, s') => execActs ctx body { st with store := s' }
-    | .ok (false, s') => execClauses ctx cs { st with store := s' }
+    | (.error _, s') => ({ st with store := s' }.raiseError, false)
+    | (.ok true, s') => execActs ctx body { st with store := s' }
+    | (.ok false, s') => execClauses ctx cs { st with store := s' }
 end
 
 /-- Execute one block (an `<onentry>`, `<onexit>`, transition or `<finalize>` body); an error
@@ -223,11 +221,11 @@ inductive ExecL (ctx : Ctx) : List (Action D) → ExState D → ExState D × Boo
 inductive ExecC (ctx : Ctx) : List (Clause D) → ExState D → ExState D × Bool → Prop where
   | nil {st} : ExecC ctx [] st (st, true)
   | otherwise {body cs st r} : ExecL ctx body st r → ExecC ctx (.mk none body :: cs) st r
-  | condError {g body cs st e} : D.evalCond st.store ctx g = .error e →
-      ExecC ctx (.mk (some g) body :: cs) st (st.raiseError, false)
-  | condTrue {g body cs st s' r} : D.evalCond st.store ctx g = .ok (true, s') →
+  | condError {g body cs st e s'} : D.evalCond st.store ctx g = (.error e, s') →
+      ExecC ctx (.mk (some g) body :: cs) st ({ st with store := s' }.raiseError, false)
+  | condTrue {g body cs st s' r} : D.evalCond st.store ctx g = (.ok true, s') →
       ExecL ctx body { st with store := s' } r → ExecC ctx (.mk (some g) body :: cs) st r
-  | condFalse {g body cs st s' r} : D.evalCond st.store ctx g = .ok (false, s') →
+  | condFalse {g body cs st s' r} : D.evalCond st.store ctx g = (.ok false, s') →
       ExecC ctx cs { st with store := s' } r → ExecC ctx (.mk (some g) body :: cs) st r
 /-- `<foreach>` iterations over the remaining items. -/
 inductive ExecF (ctx : Ctx) :
@@ -315,9 +313,9 @@ theorem execClauses_rel (ctx : Ctx) : ∀ (cl : List (Clause D)) (st : ExState D
   | .mk (some g) body :: cs, st => by
     rw [execClauses]
     match h : D.evalCond st.store ctx g with
-    | .error e => exact .condError h
-    | .ok (true, s') => exact .condTrue h (execActs_rel ctx body _)
-    | .ok (false, s') => exact .condFalse h (execClauses_rel ctx cs _)
+    | (.error e, s') => exact .condError h
+    | (.ok true, s') => exact .condTrue h (execActs_rel ctx body _)
+    | (.ok false, s') => exact .condFalse h (execClauses_rel ctx cs _)
 end
 
 mutual

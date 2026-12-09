@@ -26,12 +26,12 @@ def Null : Datamodel where
   Val := Unit
   Store := Unit
   init := ()
-  evalCond s ctx e := match e with | .inState id => .ok (ctx.inState id, s)
-  evalExpr _ _ _ := .error ⟨"the null datamodel has no expressions"⟩
+  evalCond s ctx e := match e with | .inState id => (.ok (ctx.inState id), s)
+  evalExpr s _ _ := (.error ⟨"the null datamodel has no expressions"⟩, s)
   read _ _ l := nomatch l
   assign _ _ l _ := nomatch l
   bindLoc _ l _ := nomatch l
-  declare _ _ _ := .error ⟨"the null datamodel has no data"⟩
+  declare s _ _ := (.error ⟨"the null datamodel has no data"⟩, s)
   bindEvent s _ := s
   items _ := .error ⟨"the null datamodel has no arrays"⟩
   ofString _ := ()
@@ -42,8 +42,8 @@ def Null : Datamodel where
 
 /-- Null conditions are read-only. -/
 theorem Null.readOnlyCond : Null.ReadOnlyCond := by
-  intro s ctx e b s' h
-  cases e; simp only [Null, Except.ok.injEq] at h; cases h; rfl
+  intro s ctx e
+  cases e; rfl
 
 /-- Read `In('id')` from the characters after `In('`. -/
 def parseInState (t : String) : List Char → Except String NullExpr

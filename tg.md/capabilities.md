@@ -27,7 +27,12 @@ The full-internal-causal-graph termination certificate and fuel-free `startTotal
 
 The `Store`-threading datamodel interface, `DmCodec`, errors as events, `In()` in the core, Null, and Tape with fault latching outside `DmError`. Libraries `Harel.Core` and `Harel.Tape`, milestones [[roadmap#M0 Core]] and [[roadmap#M2 Tape and vertep differential]]. OpenSpec: `datamodel`.
 
-Change `m0-datamodel` delivered the M0 part: the interface in `Harel.Core.Datamodel`, errors as events in `execBlock` and `firstEnabled`, `In()` in `ctxOf`, and `Harel.Core.Null`. Tape follows in M2, which adds `datamodel` to the delivered capabilities.
+Change `m0-datamodel` delivered the M0 part: the interface in `Harel.Core.Datamodel`, errors as events in `execBlock` and `firstEnabled`, `In()` in `ctxOf`, and `Harel.Core.Null`. Change `m2-tape-differential` delivered the rest:
+
+- `Harel.Tape`, with replay and `step_deterministic`;
+- failing operations now return their store.
+
+The design is in [[decisions#Failing datamodel operations return their store]] and [[decisions#Tape speaks hareL4's requests and the oracle translates]].
 
 ## Native datamodel
 
@@ -60,6 +65,8 @@ Structure literals with `wf!` and the `statechart` DSL. Library `Harel.Dsl`, mil
 ## Conformance
 
 The native IRP run with its manifest, the `harel-oracle` differential tool and the vertep migration gate. Library `Harel.Conformance`, milestones [[roadmap#M2 Tape and vertep differential]] and [[roadmap#M3 Native, system and IRP]]. OpenSpec: `conformance`.
+
+Change `m2-tape-differential` delivered `harel-oracle` and its format in `docs/harel-oracle.md`. It replays vertep's recorded corpus in `Tests/oracle/` and agrees with it, which passes the migration gate. The traced interpreter it relies on is [[decisions#Traced interpreter beside the plain one]]. The native IRP run and its manifest follow in M3.
 
 ## Verification hygiene
 

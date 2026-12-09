@@ -64,7 +64,7 @@ STATEMATE only: Harel's original, but it does not match vertep or the W3C confor
 
 ## Parametric pure datamodel with errors as events
 
-Charts are generic over a `Datamodel` whose operations are pure, total, thread `Store`, and return `Except DmError`. Runtime errors become `error.execution`, while `Tape` mismatches latch in `Tape.Store` outside `DmError`.
+Charts are generic over a `Datamodel` whose operations are pure, total, thread `Store`, and return `Except DmError` with the next store. Runtime errors become `error.execution`, while `Tape` mismatches latch in `Tape.Store` outside `DmError`.
 
 - motivated_by:: [[constraints#W3C SCXML Recommendation]] {weight: primary, since: "2026-12-08", note: "SCXML 5.10 error events"}
 - part_of:: [[capabilities#Datamodel]]
@@ -587,3 +587,54 @@ Prove the loaded chart well-formed with `native_decide`. That would add the comp
 </option>
 
 The evaluator (`evalLoad`) is the only `opaque` and `unsafe` code in `Harel.Scxml`. The tests scan for any other.
+
+## Failing datamodel operations return their store
+
+Every fallible datamodel operation returns `Except DmError α × Store`. An operation that fails still hands back the store it changed.
+
+- motivated_by:: [[decisions#Parametric pure datamodel with errors as events]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Datamodel]]
+
+<option id="error-drops-store" outcome="rejected">
+
+`Except DmError (α × Store)`, as delivered in M0. A failure discards the store, so a Tape entry answered with an error is never consumed. The next request would then meet that same entry again.
+
+</option>
+
+The core keeps the returned store and queues `error.execution`. `ReadOnlyCond` became `(D.evalCond s ctx e).2 = s`. No theorem's statement changed.
+
+## Tape speaks hareL4's requests and the oracle translates
+
+The Tape datamodel records hareL4's own requests (`cond`, `expr`, `read`, `assign`, `bindLoc`, `declare`, `event`). `harel-oracle` translates vertep's requests into them.
+
+- motivated_by:: [[decisions#Conformance by native IRP and vertep differential]] {weight: primary, since: "2026-12-09"}
+- motivated_by:: [[decisions#hareL4 is the foundation of vertep-lean]] {weight: secondary}
+- part_of:: [[capabilities#Datamodel]]
+
+<option id="vertep-vocabulary" outcome="rejected">
+
+Use vertep's `Request` type in `Harel.Tape`. That would make the general library depend on one engine's protocol, with requests such as `InitSession` and `AssignExpr` that hareL4's datamodel never makes.
+
+</option>
+
+The translation does three things:
+- It drops session requests, and `In('id')` conditions, which the core answers.
+- It splits `AssignExpr l e` into an expression read whose value is the symbol `sym e`, then an assignment of `sym e`.
+- It reads `Declare` followed by `AssignExpr` as `<data id expr>`.
+
+`docs/harel-oracle.md` has the full table.
+
+## Traced interpreter beside the plain one
+
+`startT` and `macrostepT` copy `start` and `macrostep`, recording each microstep's event and transitions. Two theorems prove that forgetting the trace gives the plain result.
+
+- motivated_by:: [[decisions#Relational spec, verified interpreter and termination certificate]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Conformance]]
+
+<option id="trace-in-snapshot" outcome="rejected">
+
+Record transitions in the `Snapshot`. Every snapshot would carry a growing log, and every step theorem would have to say what happens to it.
+
+</option>
+
+`startT` takes the initial datamodel store, so a Tape session can start with its tape. `start` is the case `D.init`.

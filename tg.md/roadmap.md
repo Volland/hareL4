@@ -35,7 +35,7 @@ Exit: `Harel.Scxml.parse_print` is proven and every IRP null-datamodel chart par
 
 The Tape datamodel and `harel-oracle`, with vertep exporting SCXML and records for it; this is the first vertep migration checkpoint.
 
-Exit: hareL4 under `appendixD` agrees with vertep's Rust core on vertep's trace corpus, every difference resolved or recorded as an erratum. OpenSpec change `m2-tape-differential`.
+Exit: hareL4 under `appendixD` agrees with vertep's Rust core on vertep's trace corpus, every difference resolved or recorded as an erratum. OpenSpec change `m2-tape-differential` (delivered; vertep's corpus agrees, and a whole-suite differential needs vertep to write records for `harel-oracle`).
 
 ## M3 Native, system and IRP
 

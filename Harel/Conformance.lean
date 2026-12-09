@@ -1,6 +1,9 @@
+import Harel.Conformance.Records
+import Harel.Conformance.Oracle
+
 /-!
 # Harel.Conformance
 
-Root module of the `Harel.Conformance` library. Its contents arrive with the milestone that delivers it
-(see `tg.md/roadmap.md`).
+The `harel-oracle` differential tool, which replays vertep's recorded runs through the Tape
+datamodel. The native IRP run arrives with milestone M3 (see `tg.md/roadmap.md`).
 -/
