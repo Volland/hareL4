@@ -38,6 +38,8 @@ The design is in [[decisions#Failing datamodel operations return their store]] a
 
 hareL4's 6-value expression language (`null` absence), `LawfulDmCodec`, IRP vocabulary coverage, static types (`nullable τ`), typed event payloads and soundness. Library `Harel.Native`, milestones [[roadmap#M3 Native, system and IRP]] and [[roadmap#M4 Types]]. OpenSpec: `native-datamodel`.
 
+Change `m3-native-datamodel` delivered the dynamic part: `Harel.Native.Value`, `Syntax` and `Eval`, the `Native` datamodel and its codec named `native` ([[decisions#Native expressions keep their source]]). Static types follow in M4.
+
 ## System layer
 
 Relational and fuel-bounded system steps: logical clock, timers, routing, cancel and per-instance `<invoke type="scxml">` child sessions. Library `Harel.System`, milestone [[roadmap#M3 Native, system and IRP]]. OpenSpec: `system-layer`.

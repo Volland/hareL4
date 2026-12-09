@@ -715,3 +715,19 @@ Store markup as an escaped string in `Content.text`. Export would then write it 
 </option>
 
 `Harel.Core` already had `XNode` for foreign extensions, so no XML type crosses the layering. The text written for the datamodel declares a namespace only where it changes, which matches what vertep reads from the source. `parse_print` still holds: `ContentOk` asks markup to contain an element and be well-formed XML.
+
+## Native expressions keep their source
+
+A Native expression or location is its source text together with the result of parsing it. The codec prints the source, so `LawfulDmCodec Native` holds by construction, and an expression that does not parse fails when it is evaluated.
+
+- motivated_by:: [[decisions#Dynamic Native datamodel with optional static types]] {weight: primary, since: "2026-12-09"}
+- motivated_by:: [[constraints#W3C IRP test suite]] {weight: secondary}
+- part_of:: [[capabilities#Native datamodel]]
+
+<option id="ast-codec" outcome="rejected">
+
+Make the expression type the syntax tree, with a printer and a proof that parsing inverts it. Proving a precedence parser's round trip is large. Import would also reject an illegal expression, while the IRP tests (`conf:illegalExpr`) expect the chart to load and raise `error.execution`.
+
+</option>
+
+The syntax follows ECMAScript closely enough that the IRP `conf:` vocabulary translates directly. `===` and `!==` read as `==` and `!=`, `null` is the only absence, and `+` adds integers or joins strings but never mixes them.

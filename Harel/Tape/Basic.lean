@@ -175,7 +175,7 @@ the language is only the name its codec reads and writes. -/
 def Tape (_lang : String) : Datamodel := TapeDm
 
 /-- Expressions and locations are their source strings. -/
--- @tg: implements:: [[openspec:scxml-format#Datamodel Selection On Import]] {confidence: partial, note: "Tape; Native arrives with M3"}
+-- @tg: implements:: [[openspec:scxml-format#Datamodel Selection On Import]] {note: "Tape"}
 instance (lang : String) : DmCodec (Tape lang) where
   name := lang
   printExpr e := e

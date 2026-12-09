@@ -17,7 +17,7 @@ Imports W3C SCXML documents into hareL4 charts and exports charts back to SCXML,
 - **THEN** the imported state holds it as an extension at its position
 
 ### Requirement: Datamodel Selection On Import
-The importer SHALL map `datamodel="null"` to the Null datamodel, and SHALL import any other `datamodel` value either into the Tape datamodel (expressions kept as strings) or into the Native datamodel through a caller-supplied expression parser, as the caller chooses.
+The importer SHALL map `datamodel="null"` to the Null datamodel, SHALL map `datamodel="native"` to the Native datamodel through its codec, and SHALL import any other `datamodel` value into the Tape datamodel (expressions kept as strings) when the caller chooses it.
 
 #### Scenario: ECMAScript chart into Tape
 - **WHEN** an SCXML chart with `datamodel="ecmascript"` is imported for the Tape datamodel
