@@ -24,6 +24,7 @@ flowchart BT
     Scxml --> Xml
     Check["Harel.Check<br/>fuel + bucketed certificates"] --> Native
     Dsl["Harel.Dsl<br/>statechart syntax"] --> Native
+    Dsl --> Scxml
     Conformance["Harel.Conformance<br/>IRP, harel-oracle"] --> System
     Conformance --> Scxml
     Conformance --> Tape

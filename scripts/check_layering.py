@@ -12,7 +12,7 @@ ALLOWED = {
     "Core": set(), "Xml": set(),
     "Termination": {"Core"}, "Native": {"Core"}, "Tape": {"Core"}, "System": {"Core"},
     "Scxml": {"Core", "Xml"},
-    "Check": {"Core", "Native"}, "Dsl": {"Core", "Native"},
+    "Check": {"Core", "Native"}, "Dsl": {"Core", "Native", "Xml", "Scxml"},
     "Conformance": {"Core", "Termination", "Native", "Tape", "System", "Xml", "Scxml", "Check", "Dsl"},
 }
 

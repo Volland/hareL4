@@ -896,3 +896,87 @@ Exploring Native charts with finite-typed data: Native values and stores have no
 
 The termination proof keeps an invariant that holds only while one event is processed ("the queue is the old queue plus events of lower rank"), which no `pop` or `bind` obligation can keep; `microstep_holds` and `noMicrostep_holds` now ask only for `StepObligations` and `CondKeeps`.
 
+## Dsl sits on Scxml
+
+`Harel.Dsl` imports `Harel.Xml` and `Harel.Scxml` as well as `Harel.Core` and `Harel.Native`, so a DSL chart can carry its SCXML round trip as a theorem.
+
+- amends:: [[decisions#One package with layered libraries]] {since: "2026-12-09", note: "Dsl may import Xml and Scxml"}
+- motivated_by:: [[decisions#WFChart subtype and three authoring surfaces]] {weight: primary, since: "2026-12-09"}
+- part_of:: [[capabilities#Authoring]]
+
+The DSL also reuses `scxml_file%`'s term reflection (`Harel.Scxml.Reflect`), and its `ReflectDm Native` instance lets `scxml_file%` read Native documents.
+
+<option id="dsl-on-scxml" outcome="chosen">
+
+Dsl imports Scxml. *Surfaces Agree* becomes a theorem per chart, and there is one reflection of charts as terms.
+
+</option>
+
+<option id="dsl-below-scxml" outcome="rejected">
+
+Keep Dsl on Core and Native only. Dsl would need its own copy of the chart reflection, and the round trip of a DSL chart could be checked only in tests.
+
+</option>
+
+## statechart elaborates to checked declarations
+
+`statechart name where …` builds a `Chart Native` and a `Sig` while elaborating, reports each error at its element, then declares `name`, `name.sig`, `name.typed` and `name.roundTrip`, proven by kernel evaluation.
+
+- motivated_by:: [[decisions#WFChart subtype and three authoring surfaces]] {weight: primary, since: "2026-12-09"}
+- motivated_by:: [[decisions#Certificates rebuild the invariant in the kernel]] {weight: secondary, note: "decide +kernel, no new axiom"}
+- part_of:: [[capabilities#Authoring]]
+
+The checks run in a fixed order:
+
+1. duplicate states and undeclared targets;
+2. data types, declared or inferred from the initial value;
+3. each condition, action and data item, with the innermost failing action reported;
+4. `WellFormed`, at the state the first failed rule names;
+5. the whole-chart type check and exportability.
+
+Every keyword except `statechart` is non-reserved, so `state`, `final`, `on`, `data` and the rest stay ordinary identifiers in files that import `Harel.Dsl`.
+
+<option id="meta-chart" outcome="chosen">
+
+Build the chart as a value in the elaborator, run the compiled checkers on it for positioned errors, and reflect it as a term with `Harel.Scxml.Reflect.chart`.
+
+</option>
+
+<option id="macro-expansion" outcome="rejected">
+
+Expand the syntax into a structure literal and let `decide` fail. Every error would be reported at the whole command, and a failed `decide` does not say which rule failed.
+
+</option>
+
+<option id="reserved-keywords" outcome="rejected">
+
+Reserved keywords (`"state"`): they would break `.state`, `.final` and `.send` in every file that imports the DSL.
+
+</option>
+
+## vertep rebase staged behind a bridge
+
+The rebase of vertep-lean onto hareL4 is staged as its own change in the vertep repository, `hareL4-rebase`:
+
+1. the toolchain and the dependency;
+2. a bridge from vertep's IR to hareL4 charts, with a well-formedness theorem and the Rust corpus replayed through hareL4;
+3. the consumers above the step;
+4. the RDF proofs;
+5. deletion of vertep-lean's IR, WellFormed, Step and Select.
+
+- amends:: [[decisions#hareL4 is the foundation of vertep-lean]] {since: "2026-12-09", note: "The rebase is staged; M6's DSL half is delivered first"}
+- motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-09"}
+
+About 27k lines of vertep-lean depend on the four modules, 13.3k of them in the RDF projection and its round trip, which are stated over vertep's IR. The Rust differential moves to `harel-oracle`'s request translation ([[decisions#Tape speaks hareL4's requests and the oracle translates]]).
+
+<option id="staged" outcome="chosen">
+
+A bridge first, then consumers one at a time with the old step still running as a check, and deletion last.
+
+</option>
+
+<option id="big-bang" outcome="rejected">
+
+Rewrite every consumer in one change: nothing would check the move while it happens.
+
+</option>

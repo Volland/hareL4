@@ -58,6 +58,23 @@ theorem paid_only_after_payment :
 
 Charts can also be written as Lean structure literals or in a `statechart` syntax with typed data and typed event payloads, and exported back to SCXML for any conforming engine.
 
+```lean
+import Harel.Dsl
+
+statechart order where
+  event pay : {amount : Int}
+  data total : Int := 0
+  state idle where
+    on pay [_event.data.amount > 0] / total := total + _event.data.amount → paid
+  final paid
+
+-- Declared with the chart, checked by the kernel:
+example : ChartOk order.sig order := order.typed      -- it type-checks
+example := order.roundTrip                            -- parse (print order.val) = .ok order.val
+```
+
+An error is reported at the element it concerns: an undeclared target at the target, an ill-typed guard at the guard. `wf! { states := … }` turns a structure literal into a `WFChart`, and its error names the rule that fails.
+
 ## Design rules
 
 The rules every change keeps. Each comes from a recorded decision in [`tg.md/decisions.md`](tg.md/decisions.md).
@@ -91,6 +108,7 @@ flowchart BT
     Scxml --> Xml
     Check["Harel.Check<br/>certificates"] --> Native
     Dsl["Harel.Dsl<br/>statechart syntax"] --> Native
+    Dsl --> Scxml
     Conformance["Harel.Conformance<br/>W3C IRP · harel-oracle"] --> System
     Conformance --> Scxml
     Conformance --> Tape

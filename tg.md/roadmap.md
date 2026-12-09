@@ -63,4 +63,4 @@ Exit: example charts carry kernel-checked invariant and unreachability theorems 
 
 The `statechart` DSL and the rebase of vertep-lean onto hareL4.
 
-Exit: vertep-lean's chart IR, WellFormed, step and selection modules are deleted and replaced by imports of hareL4. OpenSpec change `m6-dsl-vertep-rebase`.
+Exit: vertep-lean's chart IR, WellFormed, step and selection modules are deleted and replaced by imports of hareL4. OpenSpec change `m6-authoring` (delivered) for the DSL. The rebase is the change `hareL4-rebase` in the vertep repository, staged behind a bridge ([[decisions#vertep rebase staged behind a bridge]]).

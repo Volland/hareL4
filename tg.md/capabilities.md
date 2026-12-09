@@ -75,6 +75,15 @@ Delivered by change `m5-termination-check`: `Harel.Check.Props`, `Sound` and `Ch
 
 Structure literals with `wf!` and the `statechart` DSL. Library `Harel.Dsl`, milestone [[roadmap#M6 DSL and vertep rebase]]. OpenSpec: `authoring`.
 
+Delivered by change `m6-authoring`:
+
+- `Harel.Dsl.Wf`: `wf!` and `wfFailures`;
+- `Syntax` and `Elab`: the `statechart` command;
+- `Export`: `exportable`, proven sound for SCXML export;
+- `Reflect`: `ReflectDm Native`.
+
+The design is in [[decisions#statechart elaborates to checked declarations]] and [[decisions#Dsl sits on Scxml]]. `Tests/Dsl.lean` has typed charts run through the interpreter and the error positions.
+
 ## Conformance
 
 The native IRP run with its manifest, the `harel-oracle` differential tool and the vertep migration gate. Library `Harel.Conformance`, milestones [[roadmap#M2 Tape and vertep differential]] and [[roadmap#M3 Native, system and IRP]]. OpenSpec: `conformance`.

@@ -40,10 +40,11 @@ context: |
   13. hareL4 is a reference model, not a production runtime: simple Std data, clarity over speed. A faster Array/bitset
       interpreter comes later with a refinement theorem.
   14. Layering: Core and Xml import no other Harel library; Termination, Native, Tape, System import only Core;
-      Scxml imports Core and Xml; Check and Dsl import Core and Native; Conformance may import everything.
+      Scxml imports Core and Xml; Check imports Core and Native; Dsl imports Core, Native, Xml and Scxml;
+      Conformance may import everything.
 
   Milestones (OpenSpec change names): m0-core, m1-scxml, m2-tape-differential, m3-native-system-irp,
-  m4-native-types, m5-termination-check, m6-dsl-vertep-rebase. M2 (agreement with vertep's Rust core) precedes M3.
+  m4-native-types, m5-termination-check, m6-authoring (the vertep rebase is staged in vertep as hareL4-rebase). M2 (agreement with vertep's Rust core) precedes M3.
 
 rules:
   proposal:
