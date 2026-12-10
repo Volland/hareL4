@@ -718,6 +718,8 @@ Store markup as an escaped string in `Content.text`. Export would then write it 
 
 `Harel.Core` already had `XNode` for foreign extensions, so no XML type crosses the layering. The text written for the datamodel declares a namespace only where it changes, which matches what vertep reads from the source. `parse_print` still holds: `ContentOk` asks markup to contain an element and be well-formed XML.
 
+A lone text node is not markup, so `markupText` writes it as the text itself, unescaped. A chart read from SCXML never holds one (`ContentOk` asks for an element); the vertep bridge builds one for an inline `<invoke>` body that does not parse as markup, which vertep passes on raw, so `<` reaches the `invoke` effect as `<` and not `&lt;` (change `m6-raw-inline-text`, found by the generated differential).
+
 ## Native expressions keep their source
 
 A Native expression or location is its source text together with the result of parsing it. The codec prints the source, so `LawfulDmCodec Native` holds by construction, and an expression that does not parse fails when it is evaluated.

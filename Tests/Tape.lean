@@ -159,6 +159,13 @@ def invokeContents (s : String) : Option (List (Option TVal)) :=
     "<final id=\"f\"/></scxml></content></invoke></state>")) ==
   some [some (.str "<scxml version=\"1.0\"><final id=\"f\"/></scxml>")]
 
+-- An inline body that is not markup is a lone text node: it reaches the effect as written, with
+-- `<` and `&` unescaped, while a fragment with an element is still written as markup.
+-- @tg: verifies:: [[openspec:step-semantics#Inline Child Documents#Inline text is passed on raw]]
+#guard markupText [.text "<"] == "<"
+#guard markupText [.text " a & b < c "] == "a & b < c"
+#guard markupText [.elem "" "b" [] []] == "<b xmlns=\"\"/>"
+
 -- A failing `typeexpr` does not stop the invoke's other parts from being evaluated: `srcexpr`
 -- and the `namelist` are still requested, then one `error.execution` is raised.
 -- @tg: verifies:: [[openspec:step-semantics#Invoke Evaluation Order#Failing type still evaluates the rest]]
