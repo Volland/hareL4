@@ -163,7 +163,7 @@ def invokeContents (s : String) : Option (List (Option TVal)) :=
 -- `<` and `&` unescaped, while a fragment with an element is still written as markup.
 -- @tg: verifies:: [[openspec:step-semantics#Inline Child Documents#Inline text is passed on raw]]
 #guard markupText [.text "<"] == "<"
-#guard markupText [.text " a & b < c "] == "a & b < c"
+#guard markupText [.text " a & b < c "] == " a & b < c "
 #guard markupText [.elem "" "b" [] []] == "<b xmlns=\"\"/>"
 
 -- A failing `typeexpr` does not stop the invoke's other parts from being evaluated: `srcexpr`

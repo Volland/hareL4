@@ -123,13 +123,13 @@ def trimWs (s : String) : String :=
   String.ofList (((s.toList.dropWhile Char.isWhitespace).reverse.dropWhile Char.isWhitespace).reverse)
 
 /-- Inline markup as text: its fragments written in the SCXML namespace, without the surrounding
-whitespace. A lone text node is not markup, so it is the text itself and `<` and `&` stay as
-written; this is how an inline `<invoke>` body that does not parse as markup reaches the effect
+whitespace. A lone text node is not markup, so it is the text itself, with its whitespace, and `<`
+and `&` stay as written; this is how an inline `<invoke>` body that does not parse as markup reaches the effect
 (vertep passes it on raw). -/
 -- @tg: implements:: [[openspec:step-semantics#Inline Child Documents]]
 def markupText (nodes : List XNode) : String :=
   match nodes with
-  | [.text s] => trimWs s
+  | [.text s] => s
   | _ => trimWs (XNode.renderList scxmlNs nodes)
 
 /-- Whether a fragment is an element. -/

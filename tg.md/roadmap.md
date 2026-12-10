@@ -72,3 +72,5 @@ On 2026-12-10 the differences became four decisions. hareL4 adds three things in
 Change `m6-rebase-support` is implemented. `<invoke>` evaluates in vertep's order, `macrostepB` stops at the microstep budget with the partial macrostep, `cancel` ends a session, and `harel-oracle` writes `budgetExceeded` lines and replays `Cancel` inputs. vertep's side (task 2.6) can pin the release that carries it and drop its cancel and budget exclusions.
 
 `m6-rebase-support` shipped as 0.1.2. With vertep pinned to it, the generated differential found two more differences. An empty `<donedata><content/>` is a bridge fix, since vertep makes no request for it. An inline `<invoke>` body that is not markup is raw in vertep and was escaped in hareL4; change `m6-raw-inline-text` passes a lone text node on raw (0.1.3, see [[decisions#Markup values kept as XML fragments]]).
+
+With vertep pinned to 0.1.3, the decide differential found one more: an inline `<invoke>` body that is not markup keeps its surrounding whitespace in vertep, and `markupText` trimmed it. Change `m6-raw-inline-whitespace` passes a lone text node untrimmed (0.1.4).

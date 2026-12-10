@@ -199,15 +199,15 @@ When the core binds `done.invoke.<id>` from an active invocation, it SHALL remov
 - **THEN** the datamodel evaluates `123` and the markup's text, and assigns each result
 
 ### Requirement: Inline Child Documents
-An `invoke` effect SHALL carry its content separately from its params. Inline markup SHALL be passed on as its text, unevaluated, so the system layer can start the child document; inline content that is a lone text node SHALL be passed on as that text, unescaped; other content SHALL be evaluated.
+An `invoke` effect SHALL carry its content separately from its params. Inline markup SHALL be passed on as its text, unevaluated, so the system layer can start the child document; inline content that is a lone text node SHALL be passed on as that text, unescaped and with its whitespace; other content SHALL be evaluated.
 
 #### Scenario: Inline child document is invoke content
 - **WHEN** a state with `<invoke><content><scxml version="1.0"><final id="f"/></scxml></content></invoke>` is entered
 - **THEN** the `invoke` effect's content is that document's text and no datamodel request is made
 
 #### Scenario: Inline text is passed on raw
-- **WHEN** an `<invoke>` has inline content that is the single text node `<`
-- **THEN** the `invoke` effect's content is `<`, not `&lt;`, and no datamodel request is made
+- **WHEN** an `<invoke>` has inline content that is the single text node ` a < b `
+- **THEN** the `invoke` effect's content is ` a < b `, with its whitespace and without escaping, and no datamodel request is made
 
 ### Requirement: Unreachable Targets In A System
 A session SHALL carry the `<send>` targets its system reaches (`none` outside a system). In a system, a `<send>` to a target other than those, `#_internal`, the session's own `#_scxml_` address or an active invocation's `#_<invokeid>` SHALL emit no effect and raise `error.communication` on the internal queue (W3C SCXML 6.2.4).
