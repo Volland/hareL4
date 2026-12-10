@@ -64,3 +64,5 @@ Exit: example charts carry kernel-checked invariant and unreachability theorems 
 The `statechart` DSL and the rebase of vertep-lean onto hareL4.
 
 Exit: vertep-lean's chart IR, WellFormed, step and selection modules are deleted and replaced by imports of hareL4. OpenSpec change `m6-authoring` (delivered) for the DSL. The rebase is the change `hareL4-rebase` in the vertep repository, staged behind a bridge ([[decisions#vertep rebase staged behind a bridge]]).
+
+Stage 1 of the rebase is done: vertep-lean builds on Lean 4.36.0 and requires hareL4. Stage 2 is under way. The bridge translates vertep's charts, and vertep's IRP suite replays through hareL4 with 374 variants agreeing and 12 host-boundary differences in a baseline. Its generated-chart differential found the late-binding `declare` fixed in [[decisions#Data declared before initial values]]. It still has open differences, the first being the evaluation order of a failing `<invoke>`.
