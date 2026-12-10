@@ -7,7 +7,7 @@ SCXML round trip. Lean core and `Std` only. -/
 -- @tg: implements:: [[openspec:verification-hygiene#Licence]]
 -- @tg: implements:: [[openspec:verification-hygiene#Dependency Policy]]
 package hareL4 where
-  version := v!"0.1.1"
+  version := v!"0.1.2"
   description := "Harel statecharts you can prove things about."
   license := "MIT OR Apache-2.0"
   licenseFiles := #["LICENSE-MIT", "LICENSE-APACHE"]
