@@ -17,7 +17,7 @@ Delivered by change `m0-chart-model`: `Harel.Core.Chart`, `Harel.Core.Tree`, `Ha
 
 The relational spec (factored guard evaluation, DAG-kernel optimal sets), variants, per-flag errata, fuel-taking interpreter, legality, determinism and three-tier enabled events. Library `Harel.Core`, milestone [[roadmap#M0 Core]]. OpenSpec: `step-semantics`.
 
-Delivered by change `m0-step-semantics`: `Harel.Core.Select`, `Optimal`, `Plan`, `Step`, `Sound`, `Enabled`, `Declared`, `Errata` and `Legal`. The design is in [[decisions#Fuel counts stabilisation steps]], [[decisions#Transition domains computed once per microstep]] and [[decisions#Errata checked by kernel evaluation]]. Change `m4-native-types` added `Harel.Core.Invariant` ([[decisions#Macrostep invariants from per-construct obligations]]); change `m5-termination-check` split its obligations ([[decisions#Step obligations apart from macrostep obligations]]) and added `Harel.Core.Run`.
+Delivered by change `m0-step-semantics`: `Harel.Core.Select`, `Optimal`, `Plan`, `Step`, `Sound`, `Enabled`, `Declared`, `Errata` and `Legal`. The design is in [[decisions#Fuel counts stabilisation steps]], [[decisions#Transition domains computed once per microstep]] and [[decisions#Errata checked by kernel evaluation]]. Change `m4-native-types` added `Harel.Core.Invariant` ([[decisions#Macrostep invariants from per-construct obligations]]); change `m5-termination-check` split its obligations ([[decisions#Step obligations apart from macrostep obligations]]) and added `Harel.Core.Run`. Change `m6-rebase-support` added the budgeted traced macrostep ([[decisions#Budgeted traced macrostep]]), `Interp.cancel` with `Spec.Cancel` ([[decisions#Session cancellation in the core]]) and vertep's `<invoke>` evaluation order ([[decisions#Invoke evaluates every attribute before failing]]).
 
 ## Termination
 
@@ -96,6 +96,8 @@ Change `m3-irp-run` delivered the native IRP run:
 - **Manifest:** `Tests/irp/applicability.tsv` explains each test that does not apply, and `scripts/check_irp_manifest.py` checks it.
 
 The translation is [[decisions#IRP conf vocabulary translated in Lean]].
+
+Change `m6-rebase-support` made `harel-oracle` replay under the microstep budget of a run's start record. It writes vertep's `{"budgetExceeded": B, "trace": …}` line for a macrostep that runs out, and replays `Cancel` inputs with `Interp.cancel`.
 
 ## Verification hygiene
 

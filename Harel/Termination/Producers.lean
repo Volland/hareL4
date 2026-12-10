@@ -507,21 +507,36 @@ theorem evalIdSpec_g {P : String → Prop} {fresh : EM D String} (hf : EMG P fre
   | none => exact EMQ.bind' hf fun _ _ => EMQ.pure' trivial
   | loc l => exact EMQ.bind' hf fun _ _ => EMQ.bind' (EMQ.dm' _) fun _ _ => EMQ.pure' trivial
 
+theorem attempt_g {P : String → Prop} {α : Type} {m : EM D α} (h : EMG P m) :
+    EMG P (EM.attempt m) :=
+  EMQ.tryCatch' (EMQ.map' h fun _ _ => trivial) fun _ => EMQ.pure' trivial
+
 theorem evalInvoke_g {P : String → Prop} (inv : Invoke D) (sid : String) :
     EMG P (evalInvoke ctx inv sid) := by
+  have hc : EMG P (match inv.content with
+      | none => pure none
+      | some (.markup m) => pure (some (D.ofString (markupText m)))
+      | some ct => some <$> evalContent ctx ct : EM D (Option D.Val)) := by
+    split
+    · exact EMQ.pure' trivial
+    · exact EMQ.pure' trivial
+    · exact EMQ.map' (evalContent_g ctx _) fun _ _ => trivial
   unfold evalInvoke
-  dsimp only
-  refine EMQ.bind' (evalOpt_g ctx _) fun _ _ => ?_
-  refine EMQ.bind' (evalOpt_g ctx _) fun _ _ => ?_
   refine EMQ.bind' (evalIdSpec_g ctx (freshInvokeId_g sid) _) fun x _ => ?_
   rcases x with ⟨id, _⟩
-  dsimp only
-  refine EMQ.bind' (evalPayload_g ctx _ _ _) fun _ _ => ?_
-  split
-  · exact EMQ.bind' (EMQ.pure' (Q := fun _ => True) trivial) fun _ _ => EMQ.pure' trivial
-  · exact EMQ.bind' (EMQ.pure' (Q := fun _ => True) trivial) fun _ _ => EMQ.pure' trivial
-  · exact EMQ.bind' (EMQ.map' (R := fun _ => True) (evalContent_g ctx _) fun _ _ => trivial)
-      fun _ _ => EMQ.pure' trivial
+  refine EMQ.bind' (attempt_g (evalOpt_g ctx _)) fun ty _ => ?_
+  refine EMQ.bind' (attempt_g (evalOpt_g ctx _)) fun sr _ => ?_
+  refine EMQ.bind' (attempt_g hc) fun ct _ => ?_
+  refine EMQ.bind' (attempt_g (evalPayload_g ctx _ _ _)) fun dt _ => ?_
+  rcases dt with e | dt
+  · exact EMQ.throw' e
+  rcases ct with e | ct
+  · exact EMQ.throw' e
+  rcases sr with e | sr
+  · exact EMQ.throw' e
+  rcases ty with e | ty
+  · exact EMQ.throw' e
+  exact EMQ.pure' trivial
 
 end
 

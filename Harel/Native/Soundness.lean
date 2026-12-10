@@ -265,6 +265,20 @@ theorem withSendid {α : Type} {m : EM Native α} {Q : α → Prop} (h : EMOk T 
   | ok a => exact this
   | error e => simp only [run_throw]; exact ⟨this.1, benign_sendid this.2 s⟩
 
+/-- Attempting `m` keeps the invariant; a failure it returns is benign. -/
+theorem attempt' {α : Type} {m : EM Native α} {Q : α → Prop} (h : EMOk T ρ E m Q) :
+    EMOk T ρ E (EM.attempt m) fun r => match r with
+      | .ok a => Q a
+      | .error e => Benign e := by
+  intro st hj
+  have := h st hj
+  rw [EM.attempt, run_tryCatch, run_map]
+  rcases hr : EM.run m st with ⟨r, st'⟩
+  rw [hr] at this
+  cases r with
+  | ok a => exact this
+  | error e => exact this
+
 theorem mapM' {α β : Type} {f : α → EM Native β} {Q : α → β → Prop} :
     ∀ {l : List α}, (∀ x ∈ l, EMOk T ρ E (f x) (Q x)) →
       EMOk T ρ E (l.mapM f) fun rs => All2 Q l rs
@@ -1038,25 +1052,32 @@ theorem evalInvoke_ok {E : Value} (ctx : Ctx) {inv : Invoke Native} (sid : Strin
   obtain ⟨⟨⟨⟨⟨hty, hsrc⟩, hid⟩, hpl⟩, hct⟩, -⟩ := hi
   obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hpl
   unfold evalInvoke
-  dsimp only
-  refine EMOk.bind' (evalOpt_ok ctx hty) fun _ _ => ?_
-  refine EMOk.bind' (evalOpt_ok ctx hsrc) fun _ _ => ?_
   refine EMOk.bind' (evalIdSpec_ok ctx (freshInvokeId_ok sid) hid) fun x _ => ?_
   rcases x with ⟨id, _⟩
-  dsimp only
-  refine EMOk.bind' (evalPayload_ok ctx hp) fun _ _ => ?_
-  split
-  · exact EMOk.bind' (EMOk.pure' (Q := fun _ => True) trivial) fun _ _ => EMOk.pure' trivial
-  · exact EMOk.bind' (EMOk.pure' (Q := fun _ => True) trivial) fun _ _ => EMOk.pure' trivial
-  · rename_i ct hne hc
-    rw [hc] at hct
-    cases ct with
-    | markup m => exact (hne m rfl).elim
-    | _ =>
-      simp only at hct
-      obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hct
-      exact EMOk.bind' (EMOk.map' (R := fun _ => True) (evalContent_ok ctx hq) fun _ _ => trivial)
-        fun _ _ => EMOk.pure' trivial
+  refine EMOk.bind' (EMOk.attempt' (evalOpt_ok ctx hty)) fun ty hty' => ?_
+  refine EMOk.bind' (EMOk.attempt' (evalOpt_ok ctx hsrc)) fun sr hsr' => ?_
+  refine EMOk.bind' (EMOk.attempt' (Q := fun _ => True) ?_) fun ct hct' => ?_
+  · split
+    · exact EMOk.pure' trivial
+    · exact EMOk.pure' trivial
+    · rename_i ct hne hc
+      rw [hc] at hct
+      cases ct with
+      | markup m => exact (hne m rfl).elim
+      | _ =>
+        simp only at hct
+        obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hct
+        exact EMOk.map' (R := fun _ => True) (evalContent_ok ctx hq) fun _ _ => trivial
+  refine EMOk.bind' (EMOk.attempt' (evalPayload_ok ctx hp)) fun dt hdt' => ?_
+  rcases dt with e | dt
+  · exact EMOk.throw' hdt'
+  rcases ct with e | ct
+  · exact EMOk.throw' hct'
+  rcases sr with e | sr
+  · exact EMOk.throw' hsr'
+  rcases ty with e | ty
+  · exact EMOk.throw' hty'
+  exact EMOk.pure' trivial
 
 theorem SessionTyped.append {ev : Option String} {σ : Store} {q : List (Event Value)}
     {f : List (Effect Value)} (h : SessionTyped T ev σ q f) {x : Effect Value} (hx : EffOk T x) :

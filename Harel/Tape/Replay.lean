@@ -57,6 +57,29 @@ def replayStep (fuel : Nat) (v : Variant) (c : WFChart (Tape lang)) (s : Snapsho
     (e : Event TVal) (t : List Entry) : Except ReplayError (Replayed lang c.n) :=
   finished (macrostepT fuel v c (withTape s t) e)
 
+/-- Check the store a budgeted step left; the flag says the budget ran out. -/
+def finishedB {n : Nat} : BResult (Tape lang) n → Except ReplayError (Replayed lang n × Bool)
+  | .outOfFuel => .error .outOfFuel
+  | .ok s effs rs => (·, false) <$> finished (.ok s effs rs)
+  | .exhausted s effs rs => (·, true) <$> finished (.ok s effs rs)
+
+/-- Start a session under the microstep budget `budget`, answering its requests from `t`. -/
+def replayStartB (fuel budget : Nat) (v : Variant) (c : WFChart (Tape lang)) (sessionid : String)
+    (t : List Entry) : Except ReplayError (Replayed lang c.n × Bool) :=
+  finishedB (startB fuel budget v c (({ tape := t } : Store) : (Tape lang).Store) sessionid)
+
+/-- One macrostep under the microstep budget `budget`, answering its requests from `t`. -/
+def replayStepB (fuel budget : Nat) (v : Variant) (c : WFChart (Tape lang))
+    (s : Snapshot (Tape lang) c.n) (e : Event TVal) (t : List Entry) :
+    Except ReplayError (Replayed lang c.n × Bool) :=
+  finishedB (macrostepB fuel budget v c (withTape s t) e)
+
+/-- Cancel the session, answering the requests of its `onexit` and `donedata` from `t`. -/
+def replayCancel (c : WFChart (Tape lang)) (s : Snapshot (Tape lang) c.n) (t : List Entry) :
+    Except ReplayError (Replayed lang c.n) :=
+  let r := cancel c (withTape s t)
+  finished (.ok r.1 r.2 [])
+
 /-- A step under the Tape datamodel is a function of the snapshot (whose store holds the tape)
 and the event: the specification relates them to one result. -/
 -- @tg: implements:: [[openspec:datamodel#Tape Replay Determinism]]

@@ -12,6 +12,8 @@ W3C SCXML 1.0 (Recommendation, 1 September 2015) defines the elements, the norma
 
 - constrains:: [[decisions#SCXML semantics with a factored selection policy]] {strength: must, source: "W3C SCXML 1.0"}
 - constrains:: [[decisions#Parametric pure datamodel with errors as events]] {strength: must, source: "W3C SCXML 1.0, 4.9 and 5.10"}
+- constrains:: [[decisions#Invoke evaluates every attribute before failing]] {strength: must, source: "W3C SCXML 1.0, 6.4"}
+- constrains:: [[decisions#Session cancellation in the core]] {strength: must, source: "W3C SCXML 1.0, Appendix D exitInterpreter"}
 
 It binds the OpenSpec requirements `step-semantics` *Relational Specification* and *No Undeclared Locations*, and `datamodel` *Errors Become Events*.
 
@@ -69,6 +71,7 @@ An SCXML startup or event macrostep can run forever through eventless transition
 
 - constrains:: [[decisions#Relational spec, verified interpreter and termination certificate]] {strength: must, source: "W3C SCXML 1.0, 3.13"}
 - constrains:: [[decisions#Certificate fuel decouples checking from syntactic termination]] {strength: must, source: "W3C SCXML 1.0, 3.13"}
+- constrains:: [[decisions#Budgeted traced macrostep]] {strength: must, source: "W3C SCXML 1.0, 3.13"}
 
 It binds the OpenSpec requirements `step-semantics` *Executable Interpreter* and `termination` *Termination Certificate*.
 
@@ -85,8 +88,11 @@ It binds the OpenSpec requirements `step-semantics` *Enabled Events*.
 vertep promises that a journal replays to the same states; changing the semantics its charts run under would break existing journals.
 
 - constrains:: [[decisions#Errata are variants and part of chart identity]] {strength: must, source: "vertep README and decisions"}
+- constrains:: [[decisions#Invoke evaluates every attribute before failing]] {strength: must, source: "vertep-lean startInvoke"}
+- constrains:: [[decisions#Budgeted traced macrostep]] {strength: must, source: "vertep-lean charge"}
+- constrains:: [[decisions#Session cancellation in the core]] {strength: must, source: "vertep-lean exitInterpreter"}
 
-It binds the OpenSpec requirements `conformance` *vertep Migration Gate*.
+It binds the OpenSpec requirements `conformance` *vertep Migration Gate* and *Oracle Budget And Cancel*.
 
 ## vertep-lean builds without Mathlib
 

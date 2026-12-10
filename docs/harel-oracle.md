@@ -19,7 +19,8 @@ lake exe harel-oracle --chart CHART.scxml --records RECORDS.jsonl [--out TRACES.
 - `--compare`: report the first record whose trace differs from the recorded `trace`.
 - `--variant`: the semantics to replay under. The default is `appendixD`, which is what vertep
   runs.
-- `--budget`: the microstep budget. The default is 10000.
+- `--budget`: the microstep budget for a run whose start record gives none. A start record's
+  `options.microstep_budget` takes precedence. The default is 10000.
 
 Exit codes:
 - `0`: every record replayed, and with `--compare`, every trace agreed.
@@ -37,8 +38,9 @@ variant with no data is a string (`"Unit"`), and any other variant is an object 
 `input` is one of the following:
 - `{"Start": {"info": {"sessionid": …}, …}}` starts the session.
 - `{"Step": {"kind": {"Event": EVENT}, …}}` delivers an external event.
-- `{"Step": {"kind": "Cancel"}}` cancels the session. This cannot be replayed, so the record
-  fails.
+- `{"Step": {"kind": "Cancel"}}` cancels the session. hareL4 exits the configuration as when
+  the session halts: `onexit` and `CancelInvoke` per state, in exit order. It then evaluates the
+  `donedata` and marks the session done.
 
 `EVENT` is `{"name", "type_": "Platform"|"Internal"|"External", "sendid", "origin",
 "origintype", "invokeid", "data"}`. The `data` field holds a `VALUE`, and `"Undefined"` means
@@ -136,8 +138,26 @@ For each record hareL4 writes:
   - `CancelInvoke {invokeid}`
   - `Forward {invokeid, event}`, the event with `originverified: false`
 
-  When the session terminates, `SessionDone {data, cancelled: false}` is added.
+  When the session terminates, `SessionDone {data, cancelled}` is added. `cancelled` is `true`
+  when a `Cancel` input terminated it.
 - **`terminated`** says whether the session terminated in this macrostep.
+
+### The microstep budget
+
+Each macrostep runs under the run's microstep budget `B`, with these charges:
+- each microstep that takes transitions, the external event's included;
+- each internal event, whether or not it enables a transition.
+
+The entry of the initial configuration, an external event that enables nothing, and an invocation
+round are free.
+
+When a charge would exceed `B`, the macrostep stops after the guards of that selection, without
+taking its transitions. The record's line is then `{"budgetExceeded": B, "trace": PARTIAL}`, as
+vertep writes Rust's `BudgetExceeded { partial }`. `PARTIAL` is the trace up to that point, in the
+form above.
+
+The replay is `Interp.macrostepB`. Its theorems `macrostepB_within` and `macrostepB_enough` link
+it to the traced interpreter.
 
 A record that fails is written as `{"error": message}`. The next record continues from the last
 session that replayed.

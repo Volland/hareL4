@@ -336,6 +336,15 @@ def Macrostep (v : Variant) (c : WFChart D) (s : Snapshot D c.n) (e : Event D.Va
     (s' : Snapshot D c.n) (effs : List (Effect D.Val)) : Prop :=
   ∃ k, MacrostepN v c s e k s' effs
 
+/-- Cancelling a session: a running one exits its configuration as when it halts (`onexit`,
+`uninvoke` per state, in exit order), evaluates its `donedata`, drops its internal queue and is
+done; any other is left as it is. -/
+-- @tg: implements:: [[openspec:step-semantics#Cancellation Specified]]
+inductive Cancel (c : WFChart D) : Snapshot D c.n → Snapshot D c.n → List (Effect D.Val) → Prop where
+  | running {s m₁} : s.status = .running → RunI c ⟨s, []⟩ (haltInstrs c s) m₁ →
+      Cancel c s { (finish c m₁ s.config).snap with internal := [] } (finish c m₁ s.config).effs
+  | notRunning {s} : s.status ≠ .running → Cancel c s s []
+
 end Spec
 
 /-! ## The interpreter -/
@@ -416,6 +425,17 @@ def macrostep (fuel : Nat) (v : Variant) (c : WFChart D) (s : Snapshot D c.n) (e
       | some m => .ok m.snap m.effs
       | none => .outOfFuel
   | _ => .ok s []
+
+/-- Cancel a session (vertep's `Cancel` input, W3C Appendix D `exitInterpreter`): a running
+session exits every active state in exit order, evaluates its `donedata`, drops its internal
+queue and is done; a session that is not running is returned unchanged. No fuel is needed. -/
+-- @tg: implements:: [[openspec:step-semantics#Session Cancellation]]
+def cancel (c : WFChart D) (s : Snapshot D c.n) : Snapshot D c.n × List (Effect D.Val) :=
+  match s.status with
+  | .running =>
+    let m := finish c (runInstrs c ⟨s, []⟩ (haltInstrs c s)) s.config
+    ({ m.snap with internal := [] }, m.effs)
+  | _ => (s, [])
 
 end Interp
 

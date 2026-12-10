@@ -284,4 +284,84 @@ def forwards {V : Type} : List (Effect V) → List String
 -- @tg: verifies:: [[openspec:step-semantics#Finished Invocations#Finished invocation is not forwarded to]]
 #guard (runOn .prose forwarding [ext "ping", doneA]).map (fun r => forwards r.2) == some ["ping"]
 
+/-! ## The budgeted macrostep -/
+
+/-- A budgeted macrostep summarised: exhausted or not, active state ids and records. -/
+def budgeted {D : Datamodel} (c : WFChart D) : Interp.BResult D c.n → Option (Bool × List String × Nat)
+  | .ok s _ rs => some (false, ids c s.config, rs.length)
+  | .exhausted s _ rs => some (true, ids c s.config, rs.length)
+  | .outOfFuel => none
+
+-- `go` is charged, then `a → b` and `b → a`; the fourth charge would exceed the budget, so the
+-- macrostep stops in `a` with three records.
+-- @tg: verifies:: [[openspec:step-semantics#Budgeted Macrostep#Partial macrostep]]
+#guard match Interp.start 10 .prose cycle with
+  | .ok s _ => budgeted cycle (Interp.macrostepB 100 3 .prose cycle s (ext "go")) == some (true, ["", "a"], 3)
+  | .outOfFuel => false
+
+-- An event that enables nothing is recorded free of charge; one that fires is charged.
+#guard match Interp.start 10 .prose cycle with
+  | .ok s _ => budgeted cycle (Interp.macrostepB 100 0 .prose cycle s (ext "stay")) == some (false, ["", "s0"], 1) &&
+      budgeted cycle (Interp.macrostepB 100 0 .prose cycle s (ext "go")) == some (true, ["", "s0"], 0)
+  | .outOfFuel => false
+
+def chain : WFChart Null := ⟨{ states := [
+  atomic "s0" [{ events := ["go"], targets := ["a"] }],
+  atomic "a" [{ targets := ["b"] }], atomic "b"] }, by decide⟩
+
+-- Two charges fit in a budget of 2, and the result is the traced macrostep's.
+-- @tg: verifies:: [[openspec:step-semantics#Budget Agreement#Within the budget]]
+#guard match Interp.start 10 .prose chain with
+  | .ok s _ =>
+    match Interp.macrostepB 10 2 .prose chain s (ext "go"), Interp.macrostepT 10 .prose chain s (ext "go") with
+    | .ok s₁ _ r₁, .ok s₂ _ r₂ => ids chain s₁.config == ids chain s₂.config && r₁ == r₂ &&
+        Interp.charges r₂ == 2
+    | _, _ => false
+  | .outOfFuel => false
+
+example (fuel B : Nat) (v : Variant) (c : WFChart Null) (s s' : Snapshot Null c.n) (e : Event Unit)
+    (effs : List (Effect Unit)) (rs : List (MicroRec c.n)) (h : Interp.macrostepT fuel v c s e = .ok s' effs rs)
+    (hb : Interp.charges rs ≤ B) : Interp.macrostepB fuel B v c s e = .ok s' effs rs :=
+  Interp.macrostepB_enough fuel B v c s e s' effs rs h hb
+
+/-! ## Session cancellation -/
+
+/-- Effects as tags: `log` labels and `uninvoke` ids. -/
+def exitTags {V : Type} : List (Effect V) → List String
+  | [] => []
+  | .log (some l) _ :: r => ("log " ++ l) :: exitTags r
+  | .uninvoke i :: r => ("uninvoke " ++ i) :: exitTags r
+  | _ :: r => exitTags r
+
+def cancelling : WFChart Null := ⟨{ states := [
+  .mk "p" .state none [] [] [[.log (some "p") none]] [
+    .mk "c" .state none [] [] [[.log (some "c") none]] [] [] [{ type := some (.lit "scxml") }] none []]
+    [] [] none []] }, by decide⟩
+
+-- The child's `onexit` and its invocation's `uninvoke` come before the parent's `onexit`; the
+-- session is then done with an empty internal queue.
+-- @tg: verifies:: [[openspec:step-semantics#Session Cancellation#Cancel exits every state]]
+#guard match Interp.start 10 .prose cancelling with
+  | .ok s _ =>
+    let (s', effs) := Interp.cancel cancelling s
+    ids cancelling s.config == ["", "p", "c"] &&
+    exitTags effs == ["log c", "uninvoke c.1", "log p"] &&
+    (match s'.status with | .done _ => true | _ => false) && s'.internal.isEmpty
+  | .outOfFuel => false
+
+def finished : WFChart Null := ⟨{ states := [.mk "f" .final none [] [] [] [] [] [] none []] }, by decide⟩
+
+-- @tg: verifies:: [[openspec:step-semantics#Session Cancellation#Cancel of a finished session]]
+#guard match Interp.start 10 .prose finished with
+  | .ok s _ =>
+    (match s.status with | .done _ => true | _ => false) &&
+    (let (s', effs) := Interp.cancel finished s; ids finished s'.config == ids finished s.config && effs.isEmpty)
+  | .outOfFuel => false
+
+-- @tg: verifies:: [[openspec:step-semantics#Cancellation Specified#Interpreter and rule agree]]
+example (c : WFChart Null) (s s' : Snapshot Null c.n) (effs : List (Effect Unit)) :
+    Spec.Cancel c s (Interp.cancel c s).1 (Interp.cancel c s).2 ∧
+      (Spec.Cancel c s s' effs → Interp.cancel c s = (s', effs)) :=
+  ⟨Interp.cancel_sound c s, Interp.cancel_complete c⟩
+
 end StepSemanticsTests

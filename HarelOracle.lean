@@ -9,7 +9,7 @@ import Harel.Conformance
 Replays vertep's recorded runs (one JSON record per macrostep) through the Tape datamodel and
 writes one trace per record, in vertep's form, to `--out` or standard output. The variant is
 `appendixD`, vertep's semantics, unless `--variant` says otherwise; `--budget` is the microstep
-budget (default 10000). With `--compare` it reports the first record whose trace differs.
+budget of a run whose start record gives none (default 10000). With `--compare` it reports the first record whose trace differs.
 
 Exit codes: 0 when every record replays (and, with `--compare`, agrees); 1 when a record fails
 or differs; 3 on bad input.

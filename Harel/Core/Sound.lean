@@ -310,6 +310,32 @@ theorem macrostep_complete (fuel k : Nat) (v : Variant) (c : WFChart D) (s s' : 
     simp only [hst, (runI_iff _ _ _ _).mp h₁, (noMicrostep_iff _ _ _ _ _).mp hm,
       settle_complete v c hset f (by omega)]
 
+/-- `cancel` computes a result the specification allows. -/
+-- @tg: implements:: [[openspec:step-semantics#Cancellation Specified]]
+theorem cancel_sound (c : WFChart D) (s : Snapshot D c.n) :
+    Cancel c s (cancel c s).1 (cancel c s).2 := by
+  unfold cancel
+  split
+  · rename_i hs
+    exact .running hs ((runI_iff _ _ _ _).mpr rfl)
+  · rename_i hs
+    exact .notRunning hs
+
+/-- Every result the specification allows is the one `cancel` computes. -/
+-- @tg: implements:: [[openspec:step-semantics#Cancellation Specified]]
+theorem cancel_complete (c : WFChart D) {s s' : Snapshot D c.n} {effs : List (Effect D.Val)}
+    (h : Cancel c s s' effs) : cancel c s = (s', effs) := by
+  cases h with
+  | running hs hr =>
+    unfold cancel
+    rw [hs]
+    simp only [(runI_iff _ _ _ _).mp hr]
+  | notRunning hs =>
+    unfold cancel
+    split
+    · rename_i h; exact absurd h hs
+    · rfl
+
 end Interp
 
 namespace Spec
@@ -350,6 +376,14 @@ theorem start_deterministic (v : Variant) (c : WFChart D) (s₁ s₂ : Snapshot 
   rw [e₁] at e₂
   simp only [Result.ok.injEq] at e₂
   exact e₂
+
+/-- Cancelling a snapshot has at most one result. -/
+-- @tg: implements:: [[openspec:step-semantics#Cancellation Specified]]
+theorem cancel_deterministic (c : WFChart D) {s s₁ s₂ : Snapshot D c.n} {f₁ f₂ : List (Effect D.Val)}
+    (h₁ : Cancel c s s₁ f₁) (h₂ : Cancel c s s₂ f₂) : s₁ = s₂ ∧ f₁ = f₂ := by
+  have e := (Interp.cancel_complete c h₁).symm.trans (Interp.cancel_complete c h₂)
+  simp only [Prod.mk.injEq] at e
+  exact e
 
 end Spec
 

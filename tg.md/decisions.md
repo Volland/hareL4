@@ -1007,12 +1007,12 @@ Declaring `license := "Apache-2.0"` for Reservoir's display: it would misstate t
 
 ## Invoke evaluates every attribute before failing
 
-Starting an `<invoke>` evaluates `type`, `src`, the id, `namelist` and every `<param>`, even after one has failed. Only then does it raise a single `error.execution`, and the invocation does not start.
+Starting an `<invoke>` takes its id first, stopping if storing it fails. It then evaluates `type`, `src`, the content and the payload, each even after one has failed, raises one `error.execution` with the last error, and starts nothing.
 
 - motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-10"}
 - part_of:: [[capabilities#Step semantics]]
 
-W3C SCXML 6.4 requires `error.execution` and no invocation, but leaves the order of evaluation open. vertep's Rust core evaluates everything, so its journals record every request; hareL4 must issue the same requests for those journals to replay. The vertep bridge's generated differential found the difference (change `hareL4-rebase`, task 2.4).
+`Plan.evalInvoke` attempts each part with `EM.attempt`, delivered by change `m6-rebase-support`, so a failure becomes a value and the store changes before it stay. W3C SCXML 6.4 requires `error.execution` and no invocation, but leaves the order of evaluation open. vertep's Rust core evaluates everything, so its journals record every request; hareL4 must issue the same requests for those journals to replay. The vertep bridge's generated differential found the difference (change `hareL4-rebase`, task 2.4).
 
 <option id="evaluate-all" outcome="chosen">
 
@@ -1031,7 +1031,11 @@ Keep stopping at the first failure and record an erratum: vertep journals with a
 The traced interpreter gets a budgeted mode. It stops after a given number of microsteps and returns the microsteps taken, the snapshot reached and an exhausted flag. It is proven to agree with the fuel interpreter whenever the budget is not reached.
 
 - motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-10"}
+- motivated_by:: [[constraints#Macrosteps can diverge]] {weight: secondary}
+- amends:: [[decisions#Traced interpreter beside the plain one]]
 - part_of:: [[capabilities#Step semantics]]
+
+`Interp.settleB`, `startB` and `macrostepB` (change `m6-rebase-support`) copy vertep's charge points. Each microstep that takes transitions is charged, the external event's included, and so is each internal event. Entry, an external event that enables nothing, and invocation rounds are free. The charge comes after the selection's guards, and with nothing left the run stops there. `macrostepB_within` and `macrostepB_enough` tie it to `macrostepT`, and fuel still bounds the recursion.
 
 vertep's step returns a partial macrostep when its microstep budget runs out (Rust `BudgetExceeded { partial }`), and its journals record it. Fuel, which bounds recursion and gives nothing back, cannot take the budget's place once vertep-lean steps through hareL4.
 
@@ -1054,7 +1058,7 @@ The core gets a `cancel` operation. It exits the configuration in exit order, ru
 - motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-10"}
 - part_of:: [[capabilities#Step semantics]]
 
-vertep cancels a session by exiting every state, which records `SessionDone { cancelled: true }`. The system layer needs the same operation for cancelled child sessions.
+`Interp.cancel` (change `m6-rebase-support`) runs the halt path (`haltInstrs`, then `finish`) and drops the internal queue. `Spec.Cancel` is its two-rule relation, with `cancel_sound`, `cancel_complete` and `cancel_deterministic`. vertep cancels a session by exiting every state, which records `SessionDone { cancelled: true }`. The system layer needs the same operation for cancelled child sessions.
 
 <option id="core-cancel" outcome="chosen">
 
@@ -1065,6 +1069,12 @@ A core operation with a specification rule, general enough for the system layer.
 <option id="vertep-cancel" outcome="rejected">
 
 vertep builds cancellation from hareL4's exit instructions: the rule would sit outside the proven core.
+
+</option>
+
+<option id="status-cancelled" outcome="rejected">
+
+A `Status.cancelled` constructor: every match on `Status` in the core, Native, Termination and System proofs would change, for a flag only the oracle reads.
 
 </option>
 

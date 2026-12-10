@@ -13,8 +13,12 @@ record's translated tape, and writes the macrostep trace in vertep's form:
   position among that state's `<transition>` children;
 - `configuration`: the active state ids in document order, without the `<scxml>` root, and empty
   once the session has terminated;
-- `effects`, with `SessionDone` added when the session terminates;
+- `effects`, with `SessionDone` added when the session terminates (`cancelled` when a `Cancel`
+  input terminated it);
 - `terminated`: whether the session terminated in this macrostep.
+
+A macrostep that runs out of the run's microstep budget is written as
+`{"budgetExceeded": B, "trace": PARTIAL}`, as vertep writes it.
 
 A record that fails replays as `{"error": message}`; the next record continues from the last
 session that replayed.
@@ -104,15 +108,17 @@ def doneData {n : Nat} (s : Snapshot (Tape lang) n) : Json :=
   | .done d => valueJson (d.getD .undefined)
   | _ => .null
 
-/-- The trace of a replayed macrostep; `was` is whether the session had terminated before. -/
-def traceJson (index : Nat) (input : Json) (was : Bool) (r : Replayed lang c.n) : Json :=
+/-- The trace of a replayed macrostep; `was` is whether the session had terminated before, and
+`cancelled` whether the macrostep cancelled it. -/
+def traceJson (index : Nat) (input : Json) (was : Bool) (r : Replayed lang c.n)
+    (cancelled : Bool := false) : Json :=
   let terminated := isDone r.snap && !was
   let stateOf (id : String) : Json :=
     match r.snap.invocations.find? (·.invokeid == id) with
     | some inv => (c.state inv.state).id
     | none => .null
   let effects := r.effects.map (effectJson r.snap.sessionid stateOf) ++
-    (if terminated then [Json.mkObj [("SessionDone", Json.mkObj [("data", doneData r.snap), ("cancelled", false)])]]
+    (if terminated then [Json.mkObj [("SessionDone", Json.mkObj [("data", doneData r.snap), ("cancelled", cancelled)])]]
      else [])
   Json.mkObj [("index", index), ("input", input),
     ("microsteps", .arr (r.micro.map (microJson c)).toArray),
@@ -128,34 +134,56 @@ def replayErrorMsg : ReplayError → String
   | .unread p r => s!"entry {p} not requested: {repr r}"
   | .outOfFuel => "microstep budget exceeded"
 
-/-- Replay every record of a run; one trace or error per record. -/
-def replayRecords (fuel : Nat) (v : Variant) (L : Loaded) (recs : List Record) : List Json :=
-  go 0 none recs
+/-- The fuel a budgeted replay runs with: every iteration but an invocation round is charged,
+and an invocation round that loops is followed by a charged one. -/
+def fuelFor (budget : Nat) : Nat := 2 * budget + 2
+
+/-- A replayed macrostep's line: its trace, or `{"budgetExceeded": B, "trace": …}` when it ran
+out of the microstep budget `B` (vertep's `BudgetExceeded { partial }`). -/
+def lineJson (budget : Nat) (trace : Json) : Bool → Json
+  | false => trace
+  | true => Json.mkObj [("budgetExceeded", budget), ("trace", trace)]
+
+/-- Replay every record of a run; one trace or error per record. Each macrostep runs under the
+microstep budget of the run's start options, or `budget` when they give none; a `Cancel` input
+cancels the session. -/
+-- @tg: implements:: [[openspec:conformance#Oracle Budget And Cancel]]
+def replayRecords (budget : Nat) (v : Variant) (L : Loaded) (recs : List Record) : List Json :=
+  go budget 0 none recs
 where
-  go (i : Nat) (s : Option (Snapshot (Tape L.lang) L.chart.n)) : List Record → List Json
+  go (B i : Nat) (s : Option (Snapshot (Tape L.lang) L.chart.n)) : List Record → List Json
     | [] => []
     | r :: rest =>
-      let fail (m : String) := Json.mkObj [("error", m)] :: go (i + 1) s rest
+      let fail (m : String) := Json.mkObj [("error", m)] :: go B (i + 1) s rest
       match translate r.tape with
       | .error m => fail m
       | .ok t =>
         match r.input with
-        | .start sid =>
-          match replayStart fuel v L.chart sid t with
-          | .error e => fail (replayErrorMsg e)
-          | .ok out =>
-            traceJson L.chart i (Json.mkObj [("Start", Json.mkObj [("sessionid", sid)])]) false out ::
-              go (i + 1) (some out.snap) rest
+        | .start sid b =>
+          let B := b.getD budget
+          match replayStartB (fuelFor B) B v L.chart sid t with
+          | .error e => Json.mkObj [("error", replayErrorMsg e)] :: go B (i + 1) s rest
+          | .ok (out, ex) =>
+            lineJson B (traceJson L.chart i (Json.mkObj [("Start", Json.mkObj [("sessionid", sid)])]) false out) ex ::
+              go B (i + 1) (some out.snap) rest
         | .event e raw =>
           match s with
           | none => fail "a step before the session started"
           | some s₀ =>
-            match replayStep fuel v L.chart s₀ e t with
+            match replayStepB (fuelFor B) B v L.chart s₀ e t with
+            | .error err => fail (replayErrorMsg err)
+            | .ok (out, ex) =>
+              lineJson B (traceJson L.chart i (Json.mkObj [("Event", raw)]) (isDone s₀) out) ex ::
+                go B (i + 1) (some out.snap) rest
+        | .cancel =>
+          match s with
+          | none => fail "a cancel before the session started"
+          | some s₀ =>
+            match replayCancel L.chart s₀ t with
             | .error err => fail (replayErrorMsg err)
             | .ok out =>
-              traceJson L.chart i (Json.mkObj [("Event", raw)]) (isDone s₀) out ::
-                go (i + 1) (some out.snap) rest
-        | .cancel => fail "session cancellation is not replayed"
+              traceJson L.chart i (Json.str "Cancel") (isDone s₀) out (cancelled := true) ::
+                go B (i + 1) (some out.snap) rest
 
 /-- The first record whose trace differs from the recorded one, with both traces. -/
 def firstDifference (recs : List Record) (traces : List Json) : Option (Nat × Json × Json) :=

@@ -159,4 +159,20 @@ def invokeContents (s : String) : Option (List (Option TVal)) :=
     "<final id=\"f\"/></scxml></content></invoke></state>")) ==
   some [some (.str "<scxml version=\"1.0\"><final id=\"f\"/></scxml>")]
 
+-- A failing `typeexpr` does not stop the invoke's other parts from being evaluated: `srcexpr`
+-- and the `namelist` are still requested, then one `error.execution` is raised.
+-- @tg: verifies:: [[openspec:step-semantics#Invoke Evaluation Order#Failing type still evaluates the rest]]
+#guard okWith (startWith (doc ("<state id=\"a\"><invoke typeexpr=\"bad\" srcexpr=\"s\" namelist=\"x\"/>" ++
+    "<transition event=\"error.execution\" target=\"b\"/></state><state id=\"b\"/>"))
+  [⟨.expr "bad", .error "boom"⟩, ⟨.expr "s", .value (.str "u")⟩, ⟨.read "x", .value (.num 1 0)⟩,
+   ⟨.event errBoom, .unit⟩])
+  ["", "b"] 4
+
+-- Storing the generated id comes first; when it fails, nothing else of the invoke is evaluated.
+-- @tg: verifies:: [[openspec:step-semantics#Invoke Evaluation Order#Failing idlocation stops the invoke]]
+#guard okWith (startWith (doc ("<state id=\"a\"><invoke idlocation=\"l\" typeexpr=\"t\"/>" ++
+    "<transition event=\"error.execution\" target=\"b\"/></state><state id=\"b\"/>"))
+  [⟨.assign "l" (.str "a.1"), .error "boom"⟩, ⟨.event errBoom, .unit⟩])
+  ["", "b"] 2
+
 end TapeTests

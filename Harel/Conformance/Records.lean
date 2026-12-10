@@ -204,10 +204,11 @@ def translate : List (VReq × Ans) → Except String (List Entry)
 
 /-- A record's input. -/
 inductive Input where
-  /-- Start the session `sessionid`. -/
-  | start (sessionid : String)
+  /-- Start the session `sessionid`, with the microstep budget of its options when given. -/
+  | start (sessionid : String) (budget : Option Nat := none)
   /-- Deliver an external event; `raw` is its JSON as recorded. -/
   | event (e : Event TVal) (raw : Json)
+  /-- Cancel the session. -/
   | cancel
 
 /-- One recorded macrostep. -/
@@ -219,7 +220,9 @@ structure Record where
 def inputOf (f : Nat) (j : Json) : Except String Input := do
   let (tag, p) ← tagged j
   match tag with
-  | "Start" => return .start (← ((p.getObjValD "info").getObjValD "sessionid").getStr?)
+  | "Start" =>
+    let budget := ((p.getObjValD "options").getObjValD "microstep_budget").getNat?.toOption
+    return .start (← ((p.getObjValD "info").getObjValD "sessionid").getStr?) budget
   | "Step" =>
     let (k, ev) ← tagged (p.getObjValD "kind")
     match k with

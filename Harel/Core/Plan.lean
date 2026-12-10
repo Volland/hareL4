@@ -189,19 +189,27 @@ def runDone (ctx : Ctx) (id : String) (dd : Option (DoneData D)) (st : ExState D
   | (.ok v, st') => st'.enqueue (ev v)
   | (.error e, st') => (st'.raiseError e).enqueue (ev none)
 
-/-- Evaluate and start an invocation. -/
+/-- Evaluate and start an invocation. The id comes first, and a failure to store it stops
+there; `type`, `src`, the content and the payload are then each evaluated, even after one has
+failed, and the last failure is raised (vertep's order, so its journals replay). -/
 -- @tg: implements:: [[openspec:step-semantics#Inline Child Documents]]
+-- @tg: implements:: [[openspec:step-semantics#Invoke Evaluation Order]]
 def evalInvoke (ctx : Ctx) (inv : Invoke D) (s : String) :
     EM D (String × Option String × Option String × Option D.Val × Option D.Val) := do
-  let type ← evalOpt ctx inv.type
-  let src ← evalOpt ctx inv.src
   let (id, _) ← evalIdSpec ctx (freshInvokeId s) inv.id
-  let data ← evalPayload ctx inv.namelist inv.params none
-  let content ← match inv.content with
+  let type ← EM.attempt (evalOpt ctx inv.type)
+  let src ← EM.attempt (evalOpt ctx inv.src)
+  let content ← EM.attempt (match inv.content with
     | none => pure none
     | some (.markup m) => pure (some (D.ofString (markupText m)))
-    | some ct => some <$> evalContent ctx ct
-  return (id, type, src, data, content)
+    | some ct => some <$> evalContent ctx ct)
+  let data ← EM.attempt (evalPayload ctx inv.namelist inv.params none)
+  match data, content, src, type with
+  | .error e, _, _, _ => throw e
+  | _, .error e, _, _ => throw e
+  | _, _, .error e, _ => throw e
+  | _, _, _, .error e => throw e
+  | .ok data, .ok content, .ok src, .ok type => return (id, type, src, data, content)
 
 /-- Run one instruction. -/
 def runInstr (c : WFChart D) (m : Mach D c.n) : Instr D c.n → Mach D c.n

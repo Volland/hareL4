@@ -52,4 +52,60 @@ def detects : IO Unit := do
   | _ => false
 #guard (translate [(.isLocation "x", .bool true)]).toOption.isNone
 
+/-! ## Budget and cancellation -/
+
+/-- A start record's budget comes from its options. -/
+def readsBudget : IO Unit := do
+  let line := ((← IO.FS.readFile "Tests/oracle/144-ecmascript-0.jsonl").splitOn "\n").head!
+  match (← IO.ofExcept (recordOf line)).input with
+  | .start "vt0" (some 10000) => pure ()
+  | _ => throw (IO.userError "the start record's microstep budget was not read")
+
+#eval readsBudget
+
+def nullDoc (body : String) : String :=
+  "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" version=\"1.0\" datamodel=\"null\">" ++ body ++ "</scxml>"
+
+def goEvent : Event TVal := { name := "go", type := .external }
+
+/-- The oracle's lines for a run of hand-made records (traces are not compared). -/
+def linesOf (chart : String) (inputs : List (Input × List (VReq × Harel.Tape.Ans))) : IO (List Json) :=
+  IO.ofExcept (oracle 10000 .appendixD chart (inputs.map fun (i, t) => { input := i, tape := t, trace := .null }))
+
+-- `go` and four eventless microsteps use the budget of 5 the start record gives; the sixth charge
+-- would exceed it, so the line carries the budget and the partial trace.
+-- @tg: verifies:: [[openspec:conformance#Oracle Budget And Cancel#Budget exhausted]]
+def budgetLine : IO Unit := do
+  let chart := nullDoc ("<state id=\"s0\"><transition event=\"go\" target=\"a\"/></state>" ++
+    "<state id=\"a\"><transition target=\"b\"/></state><state id=\"b\"><transition target=\"a\"/></state>")
+  let ls ← linesOf chart [(.start "vt0" (some 5), []), (.event goEvent .null, [(.setEvent goEvent, .unit)])]
+  match ls with
+  | [start, step] =>
+    unless (start.getObjVal? "budgetExceeded").toOption.isNone do throw (IO.userError "start exhausted")
+    unless (step.getObjValAs? Nat "budgetExceeded").toOption == some 5 do throw (IO.userError s!"no budgetExceeded: {step.compress}")
+    let t := step.getObjValD "trace"
+    unless (t.getObjValD "microsteps").getArr?.toOption.map (·.size) == some 5 do
+      throw (IO.userError s!"partial trace: {t.compress}")
+    unless (t.getObjValD "configuration").compress == "[\"a\"]" do throw (IO.userError s!"configuration: {t.compress}")
+  | _ => throw (IO.userError s!"lines: {ls.map (·.compress)}")
+
+#eval budgetLine
+
+-- A cancel exits the configuration (its `onexit` logs) and reports the session done, cancelled.
+-- @tg: verifies:: [[openspec:conformance#Oracle Budget And Cancel#Cancelled session]]
+def cancelLine : IO Unit := do
+  let chart := nullDoc "<state id=\"s\"><onexit><log label=\"bye\"/></onexit></state>"
+  let ls ← linesOf chart [(.start "vt0", []), (.cancel, [])]
+  match ls with
+  | [_, t] =>
+    let expected := "[{\"Log\":{\"label\":\"bye\",\"value\":null}}," ++
+      "{\"SessionDone\":{\"cancelled\":true,\"data\":\"Undefined\"}}]"
+    unless (t.getObjValD "effects").compress == expected do throw (IO.userError s!"effects: {t.compress}")
+    unless (t.getObjValAs? Bool "terminated").toOption == some true do throw (IO.userError "not terminated")
+    unless (t.getObjValD "configuration").compress == "[]" do throw (IO.userError "configuration")
+    unless (t.getObjValD "input").compress == "\"Cancel\"" do throw (IO.userError "input")
+  | _ => throw (IO.userError s!"lines: {ls.map (·.compress)}")
+
+#eval cancelLine
+
 end OracleTests

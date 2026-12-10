@@ -33,6 +33,10 @@ def modifyEx (f : ExState D → ExState D) : EM D Unit := ExceptT.lift (modify f
 
 def getEx : EM D (ExState D) := ExceptT.lift get
 
+/-- Run `m` and return its failure as a value; store changes made before it stay. -/
+def attempt {α} (m : EM D α) : EM D (Except DmError α) :=
+  tryCatch (Except.ok <$> m) fun e => pure (.error e)
+
 end EM
 
 /-- A string-valued attribute: a literal, or an expression whose value is a string. -/
