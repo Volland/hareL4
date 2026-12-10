@@ -698,7 +698,7 @@ Record each remaining difference as an erratum. They are documents vertep reject
 
 </option>
 
-The check fails when a document outside the baseline does not agree, or when a listed document's outcome changes. A fix must therefore also remove its baseline line. The differential found eleven hareL4 defects, all fixed in change `m2-irp-differential`. Change `m2-inline-markup` then added markup values ([[decisions#Markup values kept as XML fragments]]), which took agreement from 289 to 356 of 405. `docs/harel-oracle.md` lists the categories.
+The check fails when a document outside the baseline does not agree, or when a listed document's outcome changes. A fix must therefore also remove its baseline line. The differential found eleven hareL4 defects, all fixed in change `m2-irp-differential`. Change `m2-inline-markup` then added markup values ([[decisions#Markup values kept as XML fragments]]), which took agreement from 289 to 356 of 405. `docs/harel-oracle.md` lists the categories. After M3 the 17 documents first filed as M3 work still differ, because vertep's host does at the step boundary what hareL4's system layer does; they were recategorised `host-*`, and the native IRP run passes the mandatory tests among them.
 
 ## Markup values kept as XML fragments
 

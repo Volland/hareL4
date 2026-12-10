@@ -1,15 +1,15 @@
 # Documents of the IRP corpus that do not agree, with the reason (scripts/differential.py --baseline).
 # name	outcome	category	reason
-226-cel-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
-226-ecmascript-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
-239-cel-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
-239-ecmascript-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
-242-cel-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
-242-ecmascript-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
-276-cel-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
-276-ecmascript-0	differ	m3-host-content	vertep's host loads the invoke src document into the Invoke effect
+226-cel-0	differ	host-invoke-src	vertep's host loads the invoke src document into the Invoke effect; the Tape records it, hareL4 asks the system layer (native IRP run passes)
+226-ecmascript-0	differ	host-invoke-src	vertep's host loads the invoke src document into the Invoke effect; the Tape records it, hareL4 asks the system layer (native IRP run passes)
+239-cel-0	differ	host-invoke-src	vertep's host loads the invoke src document into the Invoke effect; the Tape records it, hareL4 asks the system layer (native IRP run passes)
+239-ecmascript-0	differ	host-invoke-src	vertep's host loads the invoke src document into the Invoke effect; the Tape records it, hareL4 asks the system layer (native IRP run passes)
+242-cel-0	differ	host-invoke-src	vertep's host loads the invoke src document into the Invoke effect; the Tape records it, hareL4 asks the system layer (native IRP run passes)
+242-ecmascript-0	differ	host-invoke-src	vertep's host loads the invoke src document into the Invoke effect; the Tape records it, hareL4 asks the system layer (native IRP run passes)
+276-cel-0	differ	host-invoke-src	vertep's host loads the invoke src document into the Invoke effect; the Tape records it, hareL4 asks the system layer (native IRP run passes)
+276-ecmascript-0	differ	host-invoke-src	vertep's host loads the invoke src document into the Invoke effect; the Tape records it, hareL4 asks the system layer (native IRP run passes)
 301-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (src not loadable); no records
-446-ecmascript-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
+446-ecmascript-0	fail	host-data-src	<data src=file:...> is loaded by vertep's host, so the Tape records content where hareL4 asks for an expression (ECMAScript-only test, outside the native IRP run)
 463-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 464-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 465-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
@@ -29,11 +29,11 @@
 481-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 482-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 483-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
-496-cel-0	fail	m3-communication	error.communication for an unreachable target is raised by the system layer
-496-ecmascript-0	fail	m3-communication	error.communication for an unreachable target is raised by the system layer
+496-cel-0	fail	host-communication	error.communication for an unreachable target is raised by the system layer, outside the Tape differential (native IRP run passes)
+496-ecmascript-0	fail	host-communication	error.communication for an unreachable target is raised by the system layer, outside the Tape differential (native IRP run passes)
 513-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (src not loadable); no records
-521-cel-0	fail	m3-communication	error.communication for an unreachable target is raised by the system layer
-521-ecmascript-0	fail	m3-communication	error.communication for an unreachable target is raised by the system layer
+521-cel-0	fail	host-communication	error.communication for an unreachable target is raised by the system layer, outside the Tape differential (native IRP run passes)
+521-ecmascript-0	fail	host-communication	error.communication for an unreachable target is raised by the system layer, outside the Tape differential (native IRP run passes)
 537-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 539-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 540-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
@@ -43,9 +43,9 @@
 545-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 546-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
 547-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
-552-cel-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
-552-ecmascript-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
+552-cel-0	fail	host-data-src	<data src=file:...> is loaded by vertep's host, so the Tape records content where hareL4 asks for an expression (native IRP run passes)
+552-ecmascript-0	fail	host-data-src	<data src=file:...> is loaded by vertep's host, so the Tape records content where hareL4 asks for an expression (native IRP run passes)
 555-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records
-557-ecmascript-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
-558-ecmascript-0	fail	m3-data-src	<data src=file:...> is loaded by vertep's host
+557-ecmascript-0	fail	host-data-src	<data src=file:...> is loaded by vertep's host, so the Tape records content where hareL4 asks for an expression (ECMAScript-only test, outside the native IRP run)
+558-ecmascript-0	fail	host-data-src	<data src=file:...> is loaded by vertep's host, so the Tape records content where hareL4 asks for an expression (ECMAScript-only test, outside the native IRP run)
 568-ecmascript-0	empty	vertep-rejected	vertep refused the document at load (xpath datamodel); no records

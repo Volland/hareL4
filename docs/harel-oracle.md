@@ -161,11 +161,15 @@ a listed document's outcome changes, so a fix must also remove its baseline line
 | category | documents | why they do not agree |
 |---|---|---|
 | `vertep-rejected` | 32 | vertep refused the document (the `xpath` datamodel, an unloadable `src`), so there is nothing to replay |
-| `m3-host-content` | 8 | vertep's host loads an `<invoke src>` document into the `Invoke` effect |
-| `m3-data-src` | 5 | `<data src="file:…">` is loaded by vertep's host |
-| `m3-communication` | 4 | `error.communication` for an unreachable target comes from the system layer |
+| `host-invoke-src` | 8 | vertep's host loads an `<invoke src>` document into the `Invoke` effect |
+| `host-data-src` | 5 | `<data src="file:…">` is loaded by vertep's host |
+| `host-communication` | 4 | `error.communication` for an unreachable target comes from the system layer |
 
-All of them belong to the native system (M3) or to documents vertep cannot run. Agreement is
+The `host-*` documents differ at the boundary between the step and the host: vertep's host does
+work there that hareL4 leaves to its system layer, so the Tape records something hareL4 does not
+ask for. They are not pending work: the native IRP run passes every mandatory test among them
+(226, 239, 242, 276, 496, 521, 552), and 446, 557 and 558 are ECMAScript-only tests outside it.
+The rest are documents vertep cannot run. Agreement is
 about traces, not about passing the test: hareL4 agrees with vertep on tests that vertep itself
 fails.
 
