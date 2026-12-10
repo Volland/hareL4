@@ -286,7 +286,7 @@ theorem entryInstrs_ok (v : Variant) (C1 entered : SSet c.n) (acc : EntryAcc c.n
   · split at h
     · simp only [List.mem_map] at h
       obtain ⟨d, hd, rfl⟩ := h
-      exact ⟨s, hd⟩
+      exact ⟨s, (List.mem_filter.mp hd).1⟩
     · simp at h
   · simp only [List.mem_map] at h
     obtain ⟨b, hb, rfl⟩ := h

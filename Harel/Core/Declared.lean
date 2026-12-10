@@ -35,7 +35,7 @@ theorem WFChart.declare_mem_entryInstrs (c : WFChart D) (v : Variant) (C1 entere
       simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hb
       simp only [List.mem_map, Instr.declare.injEq] at h
       obtain ⟨d', hd', -, rfl⟩ := h
-      exact ⟨hb.1, s, hb.2, hd'⟩
+      exact ⟨hb.1, s, hb.2, (List.mem_filter.mp hd').1⟩
     · simp at h
   · simp at h
   · split at h <;> simp at h

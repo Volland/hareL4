@@ -670,6 +670,8 @@ Declare each item with its value, one item at a time, as delivered in M0. An ini
 
 `<data>` text and `<content>` text go through the datamodel's `evalContent`, so each datamodel decides how text becomes a value.
 
+Under late binding, entering a state for the first time sets the initial values its items give; an item with no `expr` and no content gets no second request. The vertep bridge's differential found the extra `declare` this used to issue (change `hareL4-rebase` in vertep, 2026-12-10).
+
 ## Core supports only the SCXML I/O processor
 
 A `<send>` whose type is not the SCXML event I/O processor, or whose target is neither `#_…` nor a URI, raises `error.execution` and emits no effect.

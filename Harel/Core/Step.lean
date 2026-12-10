@@ -82,7 +82,9 @@ def entryInstrs (v : Variant) (C1 : SSet c.n) (entered : SSet c.n) (acc : EntryA
     List (Instr D c.n) :=
   acc.entered.toList.flatMap fun s =>
     let cfg := SSet.ofPred fun i => C1.mem i || (acc.entered.mem i && i.1 ≤ s.1)
-    (if c.1.binding == .late && !entered.mem s then (c.state s).data.map (.declare cfg) else []) ++
+    (if c.1.binding == .late && !entered.mem s then
+      ((c.state s).data.filter fun d => d.expr.isSome || d.content.isSome).map (.declare cfg)
+     else []) ++
     (c.state s).onentry.map (.block cfg) ++
     (if acc.defaultEntry.mem s then [.block cfg (c.initialBody s)] else []) ++
     ((acc.histContent.filter (·.1 == s)).map fun p => .block cfg (c.historyBody p.2)) ++

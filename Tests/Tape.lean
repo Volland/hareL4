@@ -98,6 +98,16 @@ example (D : Datamodel) (c : WFChart D) (s : Snapshot D c.n) (e : Event D.Val) :
    ⟨.content "text", .value (.str "text")⟩, ⟨.declare "c" (some (.str "text")), .unit⟩])
   ["", "s"] 7
 
+-- Under late binding, entering a state sets the initial values its `<data>` items give; an item
+-- without one is only declared, at start (vertep's request sequence, found by the hareL4 bridge).
+-- @tg: verifies:: [[openspec:datamodel#Errors Become Events#Late binding sets only given values]]
+#guard okWith (startWith ("<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" datamodel=\"ecmascript\" " ++
+    "binding=\"late\"><state id=\"s\"><datamodel><data id=\"a\"/><data id=\"b\" expr=\"2\"/>" ++
+    "</datamodel></state></scxml>")
+  [⟨.declare "a" none, .unit⟩, ⟨.declare "b" none, .unit⟩,
+   ⟨.expr "2", .value (.num 2 0)⟩, ⟨.declare "b" (some (.num 2 0)), .unit⟩])
+  ["", "s"] 4
+
 def doneP : Event TVal := { name := "done.state.p", type := .platform }
 
 -- @tg: verifies:: [[openspec:step-semantics#Platform Events#done.state is a platform event]]

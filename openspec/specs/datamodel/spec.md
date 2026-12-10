@@ -35,6 +35,10 @@ When a datamodel operation returns an error, the semantics SHALL abandon the res
 - **WHEN** an early-binding chart declares `a` with `expr="1"`, `b` with no value and `c` with text content
 - **THEN** `a`, `b` and `c` are declared unbound, then `a` gets `1` and `c` the value of its text
 
+#### Scenario: Late binding sets only given values
+- **WHEN** a late-binding chart enters, for the first time, a state whose `<data>` item has no `expr` and no content
+- **THEN** the item stays as it was declared at start, and no datamodel request is issued for it
+
 ### Requirement: In Predicate Is Native
 The `In(stateId)` predicate SHALL be evaluated by the core semantics against the current configuration for every datamodel, never by the datamodel.
 
