@@ -1004,3 +1004,93 @@ Version tags matching Lake's default `versionTags` (`v` and a digit), so Reservo
 Declaring `license := "Apache-2.0"` for Reservoir's display: it would misstate the licence and break the Licence requirement.
 
 </option>
+
+## Invoke evaluates every attribute before failing
+
+Starting an `<invoke>` evaluates `type`, `src`, the id, `namelist` and every `<param>`, even after one has failed. Only then does it raise a single `error.execution`, and the invocation does not start.
+
+- motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-10"}
+- part_of:: [[capabilities#Step semantics]]
+
+W3C SCXML 6.4 requires `error.execution` and no invocation, but leaves the order of evaluation open. vertep's Rust core evaluates everything, so its journals record every request; hareL4 must issue the same requests for those journals to replay. The vertep bridge's generated differential found the difference (change `hareL4-rebase`, task 2.4).
+
+<option id="evaluate-all" outcome="chosen">
+
+Evaluate everything, then fail once: the requests match vertep's.
+
+</option>
+
+<option id="erratum" outcome="rejected">
+
+Keep stopping at the first failure and record an erratum: vertep journals with a failing invoke would not replay.
+
+</option>
+
+## Budgeted traced macrostep
+
+The traced interpreter gets a budgeted mode. It stops after a given number of microsteps and returns the microsteps taken, the snapshot reached and an exhausted flag. It is proven to agree with the fuel interpreter whenever the budget is not reached.
+
+- motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-10"}
+- part_of:: [[capabilities#Step semantics]]
+
+vertep's step returns a partial macrostep when its microstep budget runs out (Rust `BudgetExceeded { partial }`), and its journals record it. Fuel, which bounds recursion and gives nothing back, cannot take the budget's place once vertep-lean steps through hareL4.
+
+<option id="in-hareL4" outcome="chosen">
+
+A budgeted mode in hareL4's traced interpreter, with a theorem linking it to the fuel interpreter.
+
+</option>
+
+<option id="in-vertep" outcome="rejected">
+
+vertep wraps hareL4's microstep loop with its own counter: vertep would own part of the stepping loop again.
+
+</option>
+
+## Session cancellation in the core
+
+The core gets a `cancel` operation. It exits the configuration in exit order, running `onexit` and cancelling active invocations, then halts the session as cancelled. It has a specification rule and proofs like `start` and `macrostep`.
+
+- motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-10"}
+- part_of:: [[capabilities#Step semantics]]
+
+vertep cancels a session by exiting every state, which records `SessionDone { cancelled: true }`. The system layer needs the same operation for cancelled child sessions.
+
+<option id="core-cancel" outcome="chosen">
+
+A core operation with a specification rule, general enough for the system layer.
+
+</option>
+
+<option id="vertep-cancel" outcome="rejected">
+
+vertep builds cancellation from hareL4's exit instructions: the rule would sit outside the proven core.
+
+</option>
+
+## vertep adopts hareL4's well-formedness
+
+vertep's Rust validator takes on the rules hareL4's `WellFormed` checks beyond its own, so every chart vertep accepts bridges, and the bridge theorem (task 2.2) has no side conditions.
+
+- motivated_by:: [[decisions#hareL4 is the foundation of vertep-lean]] {weight: primary, since: "2026-12-10"}
+- part_of:: [[capabilities#Chart model]]
+
+The rules are these: state and data ids are XML `NCName`s, event names are not empty, a `<history>` has exactly one default transition, and extensions are in a foreign namespace and well formed.
+
+<option id="vertep-adopts" outcome="chosen">
+
+vertep validates with hareL4's rules; stored charts that break them get a migration note.
+
+</option>
+
+<option id="side-conditions" outcome="rejected">
+
+Prove vertep `WellFormed` with extra conditions gives hareL4's `WellFormed`: charts failing the conditions could not run once vertep's own step is deleted.
+
+</option>
+
+<option id="repair" outcome="rejected">
+
+The bridge repairs charts, for example by giving a history without a default its parent's initial state: the translation would change the chart and need its own preservation proof.
+
+</option>
