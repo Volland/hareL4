@@ -149,10 +149,10 @@ flowchart BT
 Add hareL4 to your `lakefile.lean` and use the same toolchain (`leanprover/lean4:v4.36.0`):
 
 ```lean
-require hareL4 from git "https://github.com/Volland/hareL4" @ "v0.1.2"
+require hareL4 from git "https://github.com/Volland/hareL4" @ "v0.1.3"
 ```
 
-Once the package is indexed on [Reservoir](https://reservoir.lean-lang.org), the short form `require "Volland" / "hareL4" @ git "v0.1.2"` works too. Then import the layers you need: `Harel.Core`, `Harel.Native`, `Harel.Scxml`, `Harel.Check`, `Harel.Dsl` and so on. hareL4 has no dependencies of its own; a first build compiles it from source in a minute or two.
+Once the package is indexed on [Reservoir](https://reservoir.lean-lang.org), the short form `require "Volland" / "hareL4" @ git "v0.1.3"` works too. Then import the layers you need: `Harel.Core`, `Harel.Native`, `Harel.Scxml`, `Harel.Check`, `Harel.Dsl` and so on. hareL4 has no dependencies of its own; a first build compiles it from source in a minute or two.
 
 ## Building and testing
 
