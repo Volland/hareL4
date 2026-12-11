@@ -1010,12 +1010,12 @@ Declaring `license := "Apache-2.0"` for Reservoir's display: it would misstate t
 
 ## Invoke evaluates every attribute before failing
 
-Starting an `<invoke>` takes its id first, stopping if storing it fails. It then evaluates `type`, `src`, the content and the payload, each even after one has failed, raises one `error.execution` with the last error, and starts nothing.
+Starting an `<invoke>` takes its id first, stopping if storing it fails. It then evaluates `type`, `src`, the content and the payload, each even after one has failed, raises one `error.execution`, and starts nothing.
 
 - motivated_by:: [[constraints#vertep journals must replay]] {weight: primary, since: "2026-12-10"}
 - part_of:: [[capabilities#Step semantics]]
 
-`Plan.evalInvoke` attempts each part with `EM.attempt`, delivered by change `m6-rebase-support`, so a failure becomes a value and the store changes before it stay. W3C SCXML 6.4 requires `error.execution` and no invocation, but leaves the order of evaluation open. vertep's Rust core evaluates everything, so its journals record every request; hareL4 must issue the same requests for those journals to replay. The vertep bridge's generated differential found the difference (change `hareL4-rebase`, task 2.4).
+`Plan.evalInvoke` attempts each part with `EM.attempt`, delivered by change `m6-rebase-support`, so a failure becomes a value and the store changes before it stay. W3C SCXML 6.4 requires `error.execution` and no invocation, but leaves the order of evaluation open. vertep's Rust core evaluates everything, so its journals record every request; hareL4 must issue the same requests for those journals to replay. The vertep bridge's generated differential found the difference (change `hareL4-rebase`, task 2.4). The message of that event is the error of the most recent datamodel call when it failed, else the generic `execution error`: vertep's `last_error` is replaced by every call, so an error is reported only while no later call succeeded; change `m6-invoke-last-call-error` made `evalInvoke` do the same, after a chart with a failing `typeexpr` and a readable `namelist` showed the generic message in vertep.
 
 <option id="evaluate-all" outcome="chosen">
 

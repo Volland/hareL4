@@ -61,6 +61,10 @@ def guarded : String :=
 #guard okWith (startWith (doc "<state id=\"a\"><transition cond=\"In('a')\" target=\"b\"/></state><state id=\"b\"/>") [])
   ["", "b"] 0
 
+/-- The `error.execution` of a failed part whose message vertep no longer remembers. -/
+def errGeneric : Event TVal :=
+  { name := "error.execution", type := .platform, data := some (.obj [("kind", .str "execution"), ("message", .str "execution error")]) }
+
 def errBoom : Event TVal :=
   { name := "error.execution", type := .platform, data := some (.obj [("kind", .str "execution"), ("message", .str "boom")]) }
 
@@ -173,13 +177,22 @@ def invokeContents (s : String) : Option (List (Option TVal)) :=
 #guard markupText [.elem "" "b" [] []] == "<b xmlns=\"\"/>"
 
 -- A failing `typeexpr` does not stop the invoke's other parts from being evaluated: `srcexpr`
--- and the `namelist` are still requested, then one `error.execution` is raised.
+-- and the `namelist` are still requested. The later calls succeed, so the one `error.execution`
+-- carries the generic message, not the earlier error.
 -- @tg: verifies:: [[openspec:step-semantics#Invoke Evaluation Order#Failing type still evaluates the rest]]
+-- @tg: verifies:: [[openspec:step-semantics#Invoke Error Message#Later call succeeds]]
 #guard okWith (startWith (doc ("<state id=\"a\"><invoke typeexpr=\"bad\" srcexpr=\"s\" namelist=\"x\"/>" ++
     "<transition event=\"error.execution\" target=\"b\"/></state><state id=\"b\"/>"))
   [⟨.expr "bad", .error "boom"⟩, ⟨.expr "s", .value (.str "u")⟩, ⟨.read "x", .value (.num 1 0)⟩,
-   ⟨.event errBoom, .unit⟩])
+   ⟨.event errGeneric, .unit⟩])
   ["", "b"] 4
+
+-- When the most recent call is the one that failed, its error is the one raised.
+-- @tg: verifies:: [[openspec:step-semantics#Invoke Error Message#Last failing call gives the message]]
+#guard okWith (startWith (doc ("<state id=\"a\"><invoke typeexpr=\"bad\" namelist=\"x\"/>" ++
+    "<transition event=\"error.execution\" target=\"b\"/></state><state id=\"b\"/>"))
+  [⟨.expr "bad", .error "first"⟩, ⟨.read "x", .error "boom"⟩, ⟨.event errBoom, .unit⟩])
+  ["", "b"] 3
 
 -- Storing the generated id comes first; when it fails, nothing else of the invoke is evaluated.
 -- @tg: verifies:: [[openspec:step-semantics#Invoke Evaluation Order#Failing idlocation stops the invoke]]

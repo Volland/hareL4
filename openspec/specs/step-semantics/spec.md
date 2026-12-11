@@ -245,7 +245,7 @@ Theorem: `Harel.Core.Spec.macrostep_preserves_interp`
 - **THEN** that invariant holds after every macrostep, without a new induction over the step relation
 
 ### Requirement: Invoke Evaluation Order
-Starting an `<invoke>` SHALL first take its id; if storing it at `idlocation` fails, it SHALL raise `error.execution` and stop. It SHALL then evaluate `type`, `src`, the content and the payload in that order, each even when an earlier one failed, the payload stopping at its first failing item. If any failed, it SHALL raise one `error.execution` with the last error and start no invocation.
+Starting an `<invoke>` SHALL first take its id; if storing it at `idlocation` fails, it SHALL raise `error.execution` and stop. It SHALL then evaluate `type`, `src`, the content and the payload in that order, each even when an earlier one failed, the payload stopping at its first failing item. If any failed, it SHALL raise one `error.execution` and start no invocation.
 
 #### Scenario: Failing type still evaluates the rest
 - **WHEN** a state with `<invoke typeexpr="bad" srcexpr="s" namelist="x"/>` is entered and `bad` errors
@@ -254,6 +254,17 @@ Starting an `<invoke>` SHALL first take its id; if storing it at `idlocation` fa
 #### Scenario: Failing idlocation stops the invoke
 - **WHEN** an `<invoke idlocation="l" typeexpr="t"/>` is started and the assignment to `l` errors
 - **THEN** `error.execution` is queued and `t` is not requested
+
+### Requirement: Invoke Error Message
+The `error.execution` of a failed `<invoke>` SHALL carry the error of the most recent datamodel call when that call failed, and the generic `execution error` when a later call succeeded.
+
+#### Scenario: Later call succeeds
+- **WHEN** an `<invoke typeexpr="bad" srcexpr="s" namelist="x"/>` is entered, `bad` errors and `s` and `x` succeed
+- **THEN** the queued `error.execution` carries the generic message
+
+#### Scenario: Last failing call gives the message
+- **WHEN** an `<invoke typeexpr="bad" namelist="x"/>` is entered, `bad` errors and then reading `x` errors
+- **THEN** the queued `error.execution` carries the error of `x`
 
 ### Requirement: Budgeted Macrostep
 `Harel.Core.Interp` SHALL define `startB` and `macrostepB`, which run like `startT` and `macrostepT` under a microstep budget `B`. Each microstep that takes transitions and each internal event SHALL be charged. When a charge would exceed `B`, the run SHALL stop and report the budget exhausted, with the microsteps taken, the snapshot and the effects so far.

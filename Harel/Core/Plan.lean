@@ -189,11 +189,18 @@ def runDone (ctx : Ctx) (id : String) (dd : Option (DoneData D)) (st : ExState D
   | (.ok v, st') => st'.enqueue (ev v)
   | (.error e, st') => (st'.raiseError e).enqueue (ev none)
 
+/-- Whether an attempt failed. -/
+def isFail {α : Type} : Except DmError α → Bool
+  | .error _ => true
+  | .ok _ => false
+
 /-- Evaluate and start an invocation. The id comes first, and a failure to store it stops
 there; `type`, `src`, the content and the payload are then each evaluated, even after one has
-failed, and the last failure is raised (vertep's order, so its journals replay). -/
+failed. The error raised is the one of the most recent call when it failed, else the generic
+one (vertep's order and messages, so its journals replay). -/
 -- @tg: implements:: [[openspec:step-semantics#Inline Child Documents]]
 -- @tg: implements:: [[openspec:step-semantics#Invoke Evaluation Order]]
+-- @tg: implements:: [[openspec:step-semantics#Invoke Error Message]]
 def evalInvoke (ctx : Ctx) (inv : Invoke D) (s : String) :
     EM D (String × Option String × Option String × Option D.Val × Option D.Val) := do
   let (id, _) ← evalIdSpec ctx (freshInvokeId s) inv.id
@@ -204,12 +211,22 @@ def evalInvoke (ctx : Ctx) (inv : Invoke D) (s : String) :
     | some (.markup m) => pure (some (D.ofString (markupText m)))
     | some ct => some <$> evalContent ctx ct)
   let data ← EM.attempt (evalPayload ctx inv.namelist inv.params none)
-  match data, content, src, type with
-  | .error e, _, _, _ => throw e
-  | _, .error e, _, _ => throw e
-  | _, _, .error e, _ => throw e
-  | _, _, _, .error e => throw e
-  | .ok data, .ok content, .ok src, .ok type => return (id, type, src, data, content)
+  -- A failure raises the error of the most recent datamodel call when that call failed. When a
+  -- later part's call succeeded after an earlier part failed, it raises the generic error
+  -- (vertep's `last_error`, which every call replaces).
+  if isFail type || isFail src || isFail content || isFail data then
+    if !(inv.namelist.isEmpty && inv.params.isEmpty) then
+      match data with | .error e => throw e | .ok _ => EM.fail
+    else if (match inv.content with | some (.expr _) | some (.text _) => true | _ => false) then
+      match content with | .error e => throw e | .ok _ => EM.fail
+    else if (match inv.src with | some (.expr _) => true | _ => false) then
+      match src with | .error e => throw e | .ok _ => EM.fail
+    else
+      match type with | .error e => throw e | .ok _ => EM.fail
+  else
+    match data, content, src, type with
+    | .ok data, .ok content, .ok src, .ok type => return (id, type, src, data, content)
+    | _, _, _, _ => EM.fail
 
 /-- Run one instruction. -/
 def runInstr (c : WFChart D) (m : Mach D c.n) : Instr D c.n → Mach D c.n

@@ -528,15 +528,14 @@ theorem evalInvoke_g {P : String → Prop} (inv : Invoke D) (sid : String) :
   refine EMQ.bind' (attempt_g (evalOpt_g ctx _)) fun sr _ => ?_
   refine EMQ.bind' (attempt_g hc) fun ct _ => ?_
   refine EMQ.bind' (attempt_g (evalPayload_g ctx _ _ _)) fun dt _ => ?_
-  rcases dt with e | dt
-  · exact EMQ.throw' e
-  rcases ct with e | ct
-  · exact EMQ.throw' e
-  rcases sr with e | sr
-  · exact EMQ.throw' e
-  rcases ty with e | ty
-  · exact EMQ.throw' e
-  exact EMQ.pure' trivial
+  rcases dt with e | dt <;> rcases ct with e | ct <;> rcases sr with e | sr <;>
+    rcases ty with e | ty
+  all_goals (try simp only [isFail, Bool.or_true, Bool.or_false, Bool.false_eq_true, ↓reduceIte])
+  all_goals (repeat' split)
+  all_goals first
+    | exact EMQ.throw' _
+    | exact EMQ.fail'
+    | exact EMQ.pure' (Q := fun _ => True) trivial
 
 end
 

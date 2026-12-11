@@ -1069,15 +1069,17 @@ theorem evalInvoke_ok {E : Value} (ctx : Ctx) {inv : Invoke Native} (sid : Strin
         obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hct
         exact EMOk.map' (R := fun _ => True) (evalContent_ok ctx hq) fun _ _ => trivial
   refine EMOk.bind' (EMOk.attempt' (evalPayload_ok ctx hp)) fun dt hdt' => ?_
-  rcases dt with e | dt
-  · exact EMOk.throw' hdt'
-  rcases ct with e | ct
-  · exact EMOk.throw' hct'
-  rcases sr with e | sr
-  · exact EMOk.throw' hsr'
-  rcases ty with e | ty
-  · exact EMOk.throw' hty'
-  exact EMOk.pure' trivial
+  rcases dt with e | dt <;> rcases ct with e' | ct <;> rcases sr with e'' | sr <;>
+    rcases ty with e''' | ty
+  all_goals (try simp only [isFail, Bool.or_true, Bool.or_false, Bool.false_eq_true, ↓reduceIte])
+  all_goals (repeat' split)
+  all_goals first
+    | exact EMOk.throw' hdt'
+    | exact EMOk.throw' hct'
+    | exact EMOk.throw' hsr'
+    | exact EMOk.throw' hty'
+    | exact EMOk.fail'
+    | exact EMOk.pure' (Q := fun _ => True) trivial
 
 theorem SessionTyped.append {ev : Option String} {σ : Store} {q : List (Event Value)}
     {f : List (Effect Value)} (h : SessionTyped T ev σ q f) {x : Effect Value} (hx : EffOk T x) :
