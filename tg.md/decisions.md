@@ -1090,6 +1090,8 @@ vertep's Rust validator takes on the rules hareL4's `WellFormed` checks beyond i
 
 The rules are these: state and data ids are XML `NCName`s, event names are not empty, a `<history>` has exactly one default transition, and extensions are in a foreign namespace and well formed.
 
+Done 2026-12-11 (vertep task 2.2): the proof found two more rules, now in vertep too: a history default targets non-history states (siblings, for a shallow history) and an `<if>` has a branch. vertep proves `toHarel_wellFormed` from its `WellFormed` and these rules. One limit stays: vertep does not parse an element extension's XML, so such an extension can still be refused by the bridge.
+
 <option id="vertep-adopts" outcome="chosen">
 
 vertep validates with hareL4's rules; stored charts that break them get a migration note.
