@@ -621,6 +621,7 @@ The translation does three things:
 - It drops session requests, and `In('id')` conditions, which the core answers.
 - It splits `AssignExpr l e` into an expression read whose value is the symbol `sym e`, then an assignment of `sym e`.
 - It reads `Declare` followed by `AssignExpr` as `<data id expr>`.
+- It reads event data `Undefined` as no data, and the Tape requests an event whose data is `undefined` the same way (change `m6-tape-undefined-data`, found by the decide differential).
 
 `docs/harel-oracle.md` has the full table.
 

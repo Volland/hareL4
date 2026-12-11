@@ -157,7 +157,10 @@ def TapeDm : Datamodel where
   assign s _ l v := op s (.assign l v) unitAns
   bindLoc s l v := op s (.bindLoc l v) unitAns
   declare s id v := op s (.declare id v) unitAns
-  bindEvent s ev := (op s (.event ev) unitAns).2
+  -- @tg: implements:: [[openspec:datamodel#Tape Event Data]]
+  bindEvent s ev :=
+    -- vertep writes "no data" as `Undefined`, so an `undefined` value and no data are one request
+    (op s (.event { ev with data := ev.data.filter (· != .undefined) }) unitAns).2
   items v := match v with
     | .arr vs => .ok vs
     | _ => .error { message := "not an array" }

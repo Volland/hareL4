@@ -115,6 +115,12 @@ def doneP : Event TVal := { name := "done.state.p", type := .platform }
     "<transition event=\"done.state.p\" target=\"b\"/></state><state id=\"b\"/>"))
   [⟨.event doneP, .unit⟩]) ["", "b"] 1
 
+-- A done event whose `<donedata>` evaluates to `undefined` is recorded without data.
+-- @tg: verifies:: [[openspec:datamodel#Tape Event Data#Undefined event data is no data]]
+#guard okWith (startWith (doc ("<state id=\"p\"><final id=\"f\"><donedata><content expr=\"u\"/></donedata></final>" ++
+    "<transition event=\"done.state.p\" target=\"b\"/></state><state id=\"b\"/>"))
+  [⟨.expr "u", .value .undefined⟩, ⟨.event doneP, .unit⟩]) ["", "b"] 2
+
 -- The generated id is stored at `idlocation` before anything else of the `<send>` is evaluated.
 -- @tg: verifies:: [[openspec:step-semantics#Generated Identifiers#Generated send ids]]
 #guard okWith (startWith (doc "<state id=\"a\"><onentry><send event=\"t\" idlocation=\"v\"/></onentry></state>")

@@ -74,3 +74,5 @@ Change `m6-rebase-support` is implemented. `<invoke>` evaluates in vertep's orde
 `m6-rebase-support` shipped as 0.1.2. With vertep pinned to it, the generated differential found two more differences. An empty `<donedata><content/>` is a bridge fix, since vertep makes no request for it. An inline `<invoke>` body that is not markup is raw in vertep and was escaped in hareL4; change `m6-raw-inline-text` passes a lone text node on raw (0.1.3, see [[decisions#Markup values kept as XML fragments]]).
 
 With vertep pinned to 0.1.3, the decide differential found one more: an inline `<invoke>` body that is not markup keeps its surrounding whitespace in vertep, and `markupText` trimmed it. Change `m6-raw-inline-whitespace` passes a lone text node untrimmed (0.1.4).
+
+With vertep pinned to 0.1.4, the decide differential found a done event whose `<donedata>` evaluates to `undefined`: vertep records no data and the Tape requested `some undefined`. Change `m6-tape-undefined-data` requests it without data (0.1.5). Inline markup that hareL4 writes again (`&gt;`, prefixes) is an erratum on the vertep side, recorded as R9 of `hareL4-rebase`.
